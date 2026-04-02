@@ -201,6 +201,17 @@ flag {
 
 # OWNER=grantmenke TARGET=26Q3
 flag {
+    name: "obtain_default_acct_handle_pin_mmi"
+    namespace: "telecom"
+    description: "First obtain default call account from TELECOM when handing PinMmi."
+    bug: "495597268"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+# OWNER=grantmenke TARGET=26Q3
+flag {
     name: "telecom_app_label_proxy_hsum_aware_module"
     namespace: "telecom"
     description: "Support HSUM mode by ensuring AppLableProxy is multiuser aware."
