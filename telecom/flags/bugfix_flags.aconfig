@@ -198,3 +198,14 @@ flag {
       purpose: PURPOSE_BUGFIX
   }
 }
+
+# OWNER=grantmenke TARGET=26Q3
+flag {
+    name: "telecom_app_label_proxy_hsum_aware_module"
+    namespace: "telecom"
+    description: "Support HSUM mode by ensuring AppLableProxy is multiuser aware."
+    bug: "321817633"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
