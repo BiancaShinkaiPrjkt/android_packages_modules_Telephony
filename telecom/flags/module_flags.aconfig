@@ -120,3 +120,15 @@ flag {
   }
 }
 
+# OWNER=breadley TARGET=26Q4
+flag {
+  name: "unhide_capability_transfer"
+  is_exported: true
+  namespace: "telecom"
+  description: "Unhide CAPABILITY_TRANSFER and CAPABILITY_TRANSFER_CONSULTATIVE"
+  bug: "445997472"
+  metadata {
+      purpose: PURPOSE_FEATURE
+  }
+}
+

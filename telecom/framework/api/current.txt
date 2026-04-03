@@ -159,6 +159,8 @@ package android.telecom {
     field public static final int CAPABILITY_SUPPORT_DEFLECT = 16777216; // 0x1000000
     field public static final int CAPABILITY_SUPPORT_HOLD = 2; // 0x2
     field public static final int CAPABILITY_SWAP_CONFERENCE = 8; // 0x8
+    field @FlaggedApi("android.telecom.flags.unhide_capability_transfer") public static final int CAPABILITY_TRANSFER = 67108864; // 0x4000000
+    field @FlaggedApi("android.telecom.flags.unhide_capability_transfer") public static final int CAPABILITY_TRANSFER_CONSULTATIVE = 134217728; // 0x8000000
     field public static final int DIRECTION_INCOMING = 0; // 0x0
     field public static final int DIRECTION_OUTGOING = 1; // 0x1
     field public static final int DIRECTION_UNKNOWN = -1; // 0xffffffff
