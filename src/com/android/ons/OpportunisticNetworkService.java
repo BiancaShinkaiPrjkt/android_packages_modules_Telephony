@@ -63,6 +63,7 @@ import java.io.FileDescriptor;
 import java.io.PrintWriter;
 import java.util.HashMap;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.locks.ReentrantLock;
 
 /**
@@ -168,14 +169,18 @@ public class OpportunisticNetworkService extends Service {
 
     private void startWorkerThreadAndInit() {
         Thread thread;
+        CountDownLatch initLatch = Flags.onsHandlerThread() ? new CountDownLatch(1) : null;
         if (Flags.onsHandlerThread()) {
             thread = new HandlerThread(TAG) {
                 @Override
                 protected void onLooperPrepared() {
-                    initialize(getBaseContext());
-                    // TODO(b/240081918): Find a better way than synchronizing on this.
-                    synchronized (this) {
-                        this.notifyAll();
+                    try {
+                        initialize(getBaseContext());
+                    } catch (Throwable t) {
+                        log(t.getLocalizedMessage());
+                    } finally {
+                        // Regardless of success or failure, unblock waiting threads.
+                        initLatch.countDown();
                     }
                 }
             };
@@ -195,12 +200,21 @@ public class OpportunisticNetworkService extends Service {
             };
         }
 
-        synchronized (thread) {
+        if (Flags.onsHandlerThread()) {
             thread.start();
             try {
-                thread.wait();
-            } catch (Exception e) {
+                initLatch.await();
+            } catch (InterruptedException e) {
                 log(e.getLocalizedMessage());
+            }
+        } else {
+            synchronized (thread) {
+                thread.start();
+                try {
+                    thread.wait();
+                } catch (Exception e) {
+                    log(e.getLocalizedMessage());
+                }
             }
         }
     }
