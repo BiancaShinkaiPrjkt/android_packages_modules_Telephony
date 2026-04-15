@@ -193,7 +193,10 @@ java_sdk_library {
         "com.android.internal",
         "com.android.server.telecom",
     ],
-    min_sdk_version: "36",
+    min_sdk_version: select(release_flag("RELEASE_TELECOM_MAINLINE_MODULE"), {
+        true: "37",
+        default: "36",
+    }),
     aconfig_declarations: [
         "telecom_module_flags",
         "telecom_bugfix_flags",
