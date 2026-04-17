@@ -112,6 +112,16 @@ flag {
     }
 }
 
+flag {
+  name: "check_for_conferenceable_call_delta"
+  namespace: "telecom"
+  description: "When enabled, Telecom will check for a delta in the conferenceable calls list before notifying listeners."
+  bug: "432722957"
+  metadata {
+      purpose: PURPOSE_BUGFIX
+  }
+}
+
 # OWNER=pmadapurmath TARGET=26Q3
 flag {
   name: "vt_active_focus_audio_route"
