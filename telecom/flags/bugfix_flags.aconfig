@@ -220,3 +220,14 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+# OWNER=grantmenke TARGET=26Q3
+flag {
+    name: "cancel_call_on_stop_confirm_call_dialog"
+    namespace: "telecom"
+    description: "Ensure the outgoing call is cancelled when the ConfirmCallDialogActivity is stopped."
+    bug: "499319596"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
