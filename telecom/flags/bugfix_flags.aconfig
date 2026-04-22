@@ -253,3 +253,15 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+# OWNER=grantmenke TARGET=26Q3
+flag {
+  name: "oem_call_screening_hook"
+  namespace: "telecom"
+  description: "Add a hook in CallsManager to bind an OEM-provided CallScreeningService automatically."
+  bug: "490417593"
+  metadata {
+      purpose: PURPOSE_BUGFIX
+  }
+}
+
