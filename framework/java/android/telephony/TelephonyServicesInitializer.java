@@ -29,8 +29,6 @@ import com.android.internal.telephony.PhoneNumberManagerService;
  *
  * <p>This class provides methods to initialize and register telephony-related services.
  * It is primarily used during the system startup process.
- *
- * @hide
  */
 @SystemApi(client = SystemApi.Client.MODULE_LIBRARIES)
 @FlaggedApi(com.android.telephony.flags.Flags.FLAG_PHONE_NUMBER_PARSING_API)
