@@ -232,6 +232,17 @@ flag {
   }
 }
 
+# OWNER=huiwang TARGET=26Q3
+flag {
+  name: "call_audio_actual_route"
+  namespace: "telecom"
+  description: "Keep the UI and actual communication device stay in sync."
+  bug: "500842858"
+  metadata {
+      purpose: PURPOSE_BUGFIX
+  }
+}
+
 # OWNER=grantmenke TARGET=26Q3
 flag {
     name: "cancel_call_on_stop_confirm_call_dialog"
