@@ -55,7 +55,6 @@ java_defaults {
             default: false,
         }),
         shrink: true,
-        proguard_compatibility: false,
         proguard_flags_files: [
             "proguard.flags",
         ],
