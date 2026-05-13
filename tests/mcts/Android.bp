@@ -30,6 +30,7 @@ android_test {
         "general-tests",
         "mcts-telecom",
         "mts-telecom",
+        "mts-telephonycore",
     ],
     test_config: "AndroidTest.xml",
     data: [
