@@ -303,7 +303,12 @@ def reset_default_dialer(ad: android_device.AndroidDevice) -> None:
   ad.log.info('Reset default dialer to %s', system_dialer)
 
 def get_phone_number(ad: android_device.AndroidDevice, user_params: dict[str, Any]) -> str:
-  phone_number = ad.tele.telephonyGetPhoneNumber()
+  phone_number = ''
+  try:
+    phone_number = ad.tele.telephonyGetPhoneNumber()
+  except Exception:
+    ad.log.exception('telephonyGetPhoneNumber() failed, falling back to user_params')
+
   if phone_number:
     return phone_number
 
