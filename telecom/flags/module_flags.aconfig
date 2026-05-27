@@ -132,3 +132,16 @@ flag {
   }
 }
 
+# OWNER=grantmenke TARGET=26Q4
+flag {
+  name: "reject_as_missed_api"
+  is_exported: true
+  namespace: "telecom"
+  description: "Feature flag guarding the new CallScreeningService.CallResponse API to reject a call as missed."
+  bug: "490417593"
+  metadata {
+      purpose: PURPOSE_FEATURE
+  }
+}
+
+
