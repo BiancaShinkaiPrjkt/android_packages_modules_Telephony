@@ -265,3 +265,13 @@ flag {
   }
 }
 
+# OWNER=pmadapurmath TARGET=26Q3
+flag {
+  name: "disconnected_during_hold"
+  namespace: "telecom"
+  description: "Ensures that hold failure is ignored if the active call is disconnecting or disconnected, with a 1-second grace period."
+  bug: "503935463"
+  metadata {
+      purpose: PURPOSE_BUGFIX
+  }
+}
