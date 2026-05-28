@@ -254,6 +254,17 @@ flag {
     }
 }
 
+# OWNER=breadley TARGET=26Q3
+flag {
+    name: "transition_focus_on_death"
+    namespace: "telecom"
+    description: "Consolidate target focus transition handling on sudden ConnectionService binder death"
+    bug: "515871247"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
 # OWNER=tgunn TARGET=26Q3
 flag {
     name: "check_hfp_for_bt_available"
