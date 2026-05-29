@@ -1121,6 +1121,7 @@ package android.telecom {
     field public static final String ACTION_DEFAULT_CALL_SCREENING_APP_CHANGED = "android.telecom.action.DEFAULT_CALL_SCREENING_APP_CHANGED";
     field public static final String ACTION_DEFAULT_DIALER_CHANGED = "android.telecom.action.DEFAULT_DIALER_CHANGED";
     field @Deprecated public static final String ACTION_INCOMING_CALL = "android.telecom.action.INCOMING_CALL";
+    field @FlaggedApi("android.telecom.flags.phone_account_changed_broadcast") public static final String ACTION_PHONE_ACCOUNT_CHANGED = "android.telecom.action.PHONE_ACCOUNT_CHANGED";
     field public static final String ACTION_PHONE_ACCOUNT_REGISTERED = "android.telecom.action.PHONE_ACCOUNT_REGISTERED";
     field public static final String ACTION_PHONE_ACCOUNT_UNREGISTERED = "android.telecom.action.PHONE_ACCOUNT_UNREGISTERED";
     field public static final String ACTION_POST_CALL = "android.telecom.action.POST_CALL";
