@@ -254,6 +254,17 @@ flag {
     }
 }
 
+# OWNER=tgunn TARGET=26Q3
+flag {
+    name: "check_hfp_for_bt_available"
+    namespace: "telecom"
+    description: "Check CallAudioRouteAdapter.isHfpDeviceAvailable for Bluetooth availability."
+    bug: "491063286"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
 # OWNER=grantmenke TARGET=26Q3
 flag {
   name: "oem_call_screening_hook"
