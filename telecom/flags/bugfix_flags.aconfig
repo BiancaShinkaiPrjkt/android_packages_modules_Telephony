@@ -297,3 +297,14 @@ flag {
       purpose: PURPOSE_BUGFIX
   }
 }
+
+# OWNER=pmadapurmath TARGET=26Q3
+flag {
+  name: "multi_asha_routing_fix"
+  namespace: "telecom"
+  description: "Support routing to multiple ASHA hearing aid devices by tracking their unique hiSyncIds."
+  bug: "491355480"
+  metadata {
+      purpose: PURPOSE_BUGFIX
+  }
+}
