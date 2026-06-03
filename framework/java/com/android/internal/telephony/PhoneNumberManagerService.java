@@ -15,6 +15,7 @@
  */
 package com.android.internal.telephony;
 
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.content.Context;
@@ -35,9 +36,8 @@ import java.util.Locale;
 /**
  * Provides a system service for parsing and extracting phone numbers from IMS registration
  * information.
- *
- * @hide
  */
+@Hide
 public final class PhoneNumberManagerService extends IPhoneNumber.Stub {
     private static final String TAG = "PhoneNumberManagerService";
     private static final String ANONYMIZATION_CHAR = "X";
@@ -47,9 +47,8 @@ public final class PhoneNumberManagerService extends IPhoneNumber.Stub {
     /**
      * Constructor for PhoneNumberManagerService.
      * This delegates to the context-aware constructor with a null context.
-     *
-     * @hide
      */
+    @Hide
     public PhoneNumberManagerService() {
         this(null);
     }
@@ -57,9 +56,8 @@ public final class PhoneNumberManagerService extends IPhoneNumber.Stub {
     /**
      * Constructor for PhoneNumberManagerService.
      * This registers the service with the TelephonyFrameworkInitializer.
-     *
-     * @hide
      */
+    @Hide
     public PhoneNumberManagerService(Context context) {
         logd("Attempting to register PhoneNumberManagerService.");
         TelephonyServiceManager telephonyServiceManager = TelephonyFrameworkInitializer
@@ -98,9 +96,8 @@ public final class PhoneNumberManagerService extends IPhoneNumber.Stub {
      * explaining what issue was seen.
      * @throws IllegalArgumentException if called with null associatedUris or
      * countryIso.
-     *
-     * @hide
      */
+    @Hide
     @Override
     @NonNull
     public ParsedPhoneNumber parsePhoneNumber(@Nullable List<Uri> associatedUris,

@@ -15,6 +15,7 @@
  */
 package com.android.internal.telephony;
 
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.content.Context;
@@ -45,9 +46,8 @@ import java.net.URL;
  * strictly based on the APIs provided by Ts43Authentication.java and
  * Ts43Operation.java within the service_entitlement library. This version
  * has been corrected for accuracy.
- *
- * @hide
  */
+@Hide
 public class Ts43PhoneNumberRetriever {
     private static final String TAG = "Ts43PhoneNumberRetriever";
     private static final String TS43_ENTITLEMENT_VERSION = "11.0";
