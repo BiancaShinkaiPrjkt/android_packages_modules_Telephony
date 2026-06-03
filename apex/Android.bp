@@ -41,12 +41,6 @@ android_app_certificate {
 }
 
 apex {
-    // This apex will be enabled using release_telephony_module flag
-    enabled: select(release_flag("RELEASE_TELEPHONY_MODULE"), {
-        true: true,
-        false: false,
-    }),
-
     compat_configs: select(release_flag("RELEASE_TELECOM_MAINLINE_MODULE"), {
         true: ["framework-telecom-compat-config"],
         default: [],
@@ -82,12 +76,6 @@ apex {
 
 // Encapsulate the contributions made by the com.android.telephonycore to the bootclasspath.
 bootclasspath_fragment {
-    // This fragment will be enabled using release_telephony_module flag
-    enabled: select(release_flag("RELEASE_TELEPHONY_MODULE"), {
-        true: true,
-        false: false,
-    }),
-
     name: "com.android.telephony-bootclasspath-fragment",
     contents: [
         "framework-telephony",
@@ -121,12 +109,6 @@ bootclasspath_fragment {
 }
 
 sdk {
-    // This sdk will be enabled using release_telephony_module flag
-    enabled: select(release_flag("RELEASE_TELEPHONY_MODULE"), {
-        true: true,
-        false: false,
-    }),
-
     name: "telephony-module-sdk",
     apexes: [
         // Adds exportable dependencies of the APEX to the sdk,
