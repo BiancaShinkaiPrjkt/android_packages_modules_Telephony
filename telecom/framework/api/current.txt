@@ -350,6 +350,7 @@ package android.telecom {
     method public boolean getSilenceCall();
     method public boolean getSkipCallLog();
     method public boolean getSkipNotification();
+    method @FlaggedApi("android.telecom.flags.reject_as_missed_api") public boolean isRejectedAsMissed();
     field public static final int CALL_COMPOSER_ATTACHMENT_LOCATION = 2; // 0x2
     field public static final int CALL_COMPOSER_ATTACHMENT_PICTURE = 1; // 0x1
     field public static final int CALL_COMPOSER_ATTACHMENT_PRIORITY = 8; // 0x8
@@ -362,6 +363,7 @@ package android.telecom {
     method @NonNull public android.telecom.CallScreeningService.CallResponse.Builder setCallComposerAttachmentsToShow(int);
     method public android.telecom.CallScreeningService.CallResponse.Builder setDisallowCall(boolean);
     method public android.telecom.CallScreeningService.CallResponse.Builder setRejectCall(boolean);
+    method @FlaggedApi("android.telecom.flags.reject_as_missed_api") @NonNull public android.telecom.CallScreeningService.CallResponse.Builder setRejectedAsMissed(boolean);
     method @NonNull public android.telecom.CallScreeningService.CallResponse.Builder setSilenceCall(boolean);
     method public android.telecom.CallScreeningService.CallResponse.Builder setSkipCallLog(boolean);
     method public android.telecom.CallScreeningService.CallResponse.Builder setSkipNotification(boolean);
