@@ -361,6 +361,19 @@ public class PhoneNumberManagerTest {
 
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_PHONE_NUMBER_PARSING_API)
+    public void testParsingUzbekistanNumberSuccess() {
+        ParsedPhoneNumber result =
+                mPhoneNumberManager.parsePhoneNumber(
+                    Collections.singletonList(Uri.parse("tel:+998801234567")),
+                    "UZ");
+
+        assertTrue(result.isValidPhoneNumber());
+        assertEquals("+998801234567", result.getParsedPhoneNumber());
+        assertEquals(ParsedPhoneNumber.ERROR_TYPE_NONE, result.getErrorCode());
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_PHONE_NUMBER_PARSING_API)
     public void testParsingTooShortNumberReturnError() {
         ParsedPhoneNumber result =
                 mPhoneNumberManager.parsePhoneNumber(
