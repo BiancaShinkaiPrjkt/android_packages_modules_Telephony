@@ -15,13 +15,13 @@
  */
 package com.android.internal.telephony;
 
+import android.annotation.Hide;
 import android.util.Log;
 
 /**
  * A logger class that logs to the radio buffer.
- *
- * @hide
  */
+@Hide
 public final class Rlogger {
 
     private Rlogger() {}

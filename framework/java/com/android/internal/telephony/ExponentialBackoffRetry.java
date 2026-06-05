@@ -16,6 +16,7 @@
 
 package com.android.internal.telephony;
 
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.os.Handler;
 import android.os.Looper;
@@ -23,8 +24,8 @@ import android.os.Looper;
 /**
  * Schedules a runnable to be executed with an exponential backoff delay.
  * The implementation of exponential backoff with jitter applied.
- * @hide
  */
+@Hide
 public class ExponentialBackoffRetry {
     private int mRetryCounter;
     private long mStartDelayMs;

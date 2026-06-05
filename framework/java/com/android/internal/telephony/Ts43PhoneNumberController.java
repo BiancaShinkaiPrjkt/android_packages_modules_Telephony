@@ -18,6 +18,7 @@ package com.android.internal.telephony;
 import static java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME;
 import static java.time.temporal.ChronoUnit.SECONDS;
 
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.SuppressLint;
@@ -55,8 +56,8 @@ import java.util.concurrent.TimeUnit;
  * Manages the logic for fetching a phone number via TS.43 entitlement server.
  * This class handles CarrierConfig changes, network availability, and the retry logic
  * for the TS.43 phone number retrieval process.
- * @hide
  */
+@Hide
 public class Ts43PhoneNumberController extends Handler {
     private static final String TAG = "Ts43PhoneNumberController";
 
