@@ -33,6 +33,7 @@ import android.telephony.PhoneNumberManager;
 import androidx.test.filters.SmallTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.android.internal.telephony.PhoneNumberManagerService;
 import com.android.telephony.flags.Flags;
 
 import org.junit.Before;
@@ -50,7 +51,7 @@ public class PhoneNumberManagerTest {
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
-    private PhoneNumberManager mPhoneNumberManager;
+    private PhoneNumberManagerService mPhoneNumberManager;
     protected static Context sContext;
 
     @BeforeClass
@@ -67,7 +68,7 @@ public class PhoneNumberManagerTest {
 
     @Before
     public void setup() throws Exception {
-        mPhoneNumberManager = sContext.getSystemService(PhoneNumberManager.class);
+        mPhoneNumberManager = new PhoneNumberManagerService(null);
         PackageManager packageManager = sContext.getPackageManager();
         assumeTrue(packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY));
         assumeTrue(mPhoneNumberManager != null);
@@ -355,6 +356,19 @@ public class PhoneNumberManagerTest {
 
         assertTrue(result.isValidPhoneNumber());
         assertEquals("+81312345678", result.getParsedPhoneNumber());
+        assertEquals(ParsedPhoneNumber.ERROR_TYPE_NONE, result.getErrorCode());
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_PHONE_NUMBER_PARSING_API)
+    public void testParsingUzbekistanNumberSuccess() {
+        ParsedPhoneNumber result =
+                mPhoneNumberManager.parsePhoneNumber(
+                    Collections.singletonList(Uri.parse("tel:+998801234567")),
+                    "UZ");
+
+        assertTrue(result.isValidPhoneNumber());
+        assertEquals("+998801234567", result.getParsedPhoneNumber());
         assertEquals(ParsedPhoneNumber.ERROR_TYPE_NONE, result.getErrorCode());
     }
 

@@ -1,0 +1,11 @@
+// Signature format: 6.0
+// - style=java
+package android.telecom.service {
+
+  @FlaggedApi("android.telecom.flags.telecom_mainline_api") public final class TelecomServiceInitializer implements android.telecom.TelecomServiceInitializerRepository.Initializer {
+    ctor public TelecomServiceInitializer(@NonNull String);
+    method @Nullable public android.os.IBinder initialize(@NonNull android.content.Context);
+  }
+
+}
+

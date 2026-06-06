@@ -16,6 +16,7 @@
 package android.telephony;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.content.Context;
@@ -31,6 +32,7 @@ import java.util.List;
  */
 @FlaggedApi(com.android.telephony.flags.Flags.FLAG_PHONE_NUMBER_PARSING_API)
 public class PhoneNumberManager {
+
     /**
      * Creates a new instance of {@link PhoneNumberManager}.
      *
@@ -39,9 +41,8 @@ public class PhoneNumberManager {
      * PhoneNumberManager.class)} to get a {@code PhoneNumberManager} instance.
      *
      * @param unused The context to be used for creating the PhoneNumberManager.
-     *
-     * @hide
      */
+    @Hide
     public PhoneNumberManager(@NonNull Context unused) {}
 
 

@@ -16,6 +16,7 @@
 package android.telephony;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.os.Parcel;
@@ -90,9 +91,7 @@ public final class ParsedPhoneNumber implements Parcelable {
             + '}';
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     private static String anonymizePhoneNumber(String phoneNumber) {
         if (phoneNumber == null || phoneNumber.isEmpty()) {
             return phoneNumber;
@@ -173,9 +172,8 @@ public final class ParsedPhoneNumber implements Parcelable {
 
     /**
      * Defines error types encountered during phone number parsing and validation.
-     *
-     * @hide
      */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(value = {
         ERROR_TYPE_UNKNOWN,

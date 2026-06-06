@@ -47,10 +47,29 @@ java_library {
     ],
 }
 
+java_defaults {
+    name: "framework-telephony-optimize-defaults",
+    optimize: {
+        enabled: select(release_flag("RELEASE_TELEPHONY_MODULE_FRAMEWORK_OPTIMIZATION"), {
+            true: true,
+            default: false,
+        }),
+        shrink: true,
+        proguard_flags_files: [
+            "proguard.flags",
+        ],
+        include: "r8-include.txt",
+    },
+    dxflags: ["--debug"],
+}
+
 java_sdk_library {
     name: "framework-telephony",
     srcs: [":framework-telephony-module-sources"],
-    defaults: ["framework-module-defaults"],
+    defaults: [
+        "framework-module-defaults",
+        "framework-telephony-optimize-defaults",
+    ],
     permitted_packages: [
         "android.telephony",
         "com.android.telephony",
@@ -59,10 +78,15 @@ java_sdk_library {
     apex_available: [
         "com.android.telephonycore",
     ],
+    libs: [
+        "framework-connectivity.stubs.module_lib",
+        "androidx.annotation_annotation",
+    ],
     static_libs: [
         "telephony_aconfig_flags_lib",
         "framework-telephony-aidl-stubs",
         "telephony_libphonenumber_nogeocoder",
+        "service-entitlement",
     ],
     min_sdk_version: "36",
     impl_library_visibility: [
@@ -70,34 +94,7 @@ java_sdk_library {
         "//packages/modules/Telephony:__subpackages__",
     ],
     jarjar_rules: "jarjar-rules.txt",
-}
-
-java_sdk_library {
-    name: "framework-platformtelephony",
-    srcs: [":framework-telephony-module-sources"],
-    defaults: ["framework-non-updatable-unbundled-defaults"],
-    permitted_packages: [
-        "android.telephony",
-        "com.android.telephony",
-        "com.android.internal.telephony",
-    ],
-    apex_available: [
-        "//apex_available:platform",
-    ],
-    static_libs: [
-        "telephony_aconfig_flags_lib",
-        "framework-telephony-aidl-stubs",
-        "telephony_libphonenumber_nogeocoder",
-    ],
-    min_sdk_version: "36",
-    impl_library_visibility: [
-        "//frameworks/base:__subpackages__",
-        "//packages/modules/Telephony:__subpackages__",
-    ],
-    jarjar_rules: "jarjar-rules.txt",
-}
-
-platform_compat_config {
-    name: "framework-platformtelephony-compat-config",
-    src: ":framework-platformtelephony",
+    lint: {
+        baseline_filename: "lint-baseline2.xml",
+    },
 }

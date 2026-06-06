@@ -1,0 +1,61 @@
+// Copyright (C) 2026 The Android Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+    default_team: "trendy_team_fwk_telephony",
+}
+
+android_test {
+    name: "CtsTelecomTestCases",
+    defaults: ["cts_defaults"],
+    static_libs: [
+        "CtsTelecomTestLib",
+    ],
+    sdk_version: "test_current",
+    min_sdk_version: "24",
+    test_suites: [
+        "cts",
+        "general-tests",
+        "mcts-telecom",
+        "mts-telecom",
+        "mts-telephonycore",
+    ],
+    test_config: "AndroidTest.xml",
+    data: [
+        ":NonUiInCallServiceWoExport",
+        ":ThirdPtyInCallServiceTestApp",
+        ":CarModeTestAppTwo",
+        ":SelfManagedCSTestAppOne",
+        ":Api29InCallServiceTestApp",
+        ":CallRedirectionServiceTestApp",
+        ":CallRedirectionServiceTestApp2",
+        ":ThirdPtyDialerTestAppTwo",
+        ":ThirdPtyDialerTestApp",
+        ":CarModeTestApp",
+        ":CarModeTestAppSelfManaged",
+        ":CallScreeningServiceTestApp",
+        ":CallStreamingServiceTestApp",
+        ":ThirdPartyCallIntentTestApp",
+    ],
+    per_testcase_directory: true,
+    manifest: ":cts-telecom-test-manifest",
+}
+
+test_module_config {
+    name: "CtsTelecomTestCases_PlatinumTest",
+    base: "CtsTelecomTestCases",
+    test_suites: ["general-tests"],
+    include_annotations: ["android.platform.test.annotations.PlatinumTest"],
+}

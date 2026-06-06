@@ -1,0 +1,13 @@
+rule com.android.modules.** com.android.internal.telecom.jarjar.@0
+rule android.telecom.Annotation com.android.internal.telecom.jarjar.@0
+rule android.telecom.Annotation$* com.android.internal.telecom.jarjar.@0
+rule android.telephony.Annotation com.android.internal.telecom.jarjar.@0
+rule android.telephony.Annotation$* com.android.internal.telecom.jarjar.@0
+rule android.util.IndentingPrintWriter com.android.internal.telecom.jarjar.@0
+rule com.android.internal.os.SomeArgs com.android.internal.telecom.jarjar.@0
+rule com.android.internal.util.Preconditions com.android.internal.telecom.jarjar.@0
+rule com.android.internal.telephony.flags.** com.android.internal.telecom.jarjar.@0
+rule android.app.privatecompute.flags.*FeatureFlags* com.android.internal.telecom.jarjar.@0
+rule android.app.privatecompute.flags.FeatureFlags* com.android.internal.telecom.jarjar.@0
+rule android.app.privatecompute.flags.FeatureFlags com.android.internal.telecom.jarjar.@0
+rule android.app.privatecompute.flags.Flags com.android.internal.telecom.jarjar.@0

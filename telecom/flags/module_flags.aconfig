@@ -1,0 +1,147 @@
+package: "android.telecom.flags"
+container: "com.android.telephonycore"
+
+## Add 26Q2 flags here.
+
+# OWNER=con TARGET=26Q2
+flag {
+  name: "is_in_external_call"
+  is_exported: true
+  namespace: "telecom"
+  description: "Clients can check if an external call is in progress."
+  bug: "433774385"
+}
+
+# OWNER=gargakash TARGET=26Q2
+flag {
+  name: "phone_account_changed"
+  namespace: "telecom"
+  is_exported: true
+  description: "Enables the EVENT_PHONE_ACCOUNT_CHANGED connection event"
+  bug: "184714787"
+  metadata {
+      purpose: PURPOSE_BUGFIX
+    }
+}
+
+# OWNER=arunrajms TARGET=26Q2
+flag {
+  name: "explicit_call_transfer"
+  is_exported: true
+  namespace: "telecom"
+  description: "Make explicit call transfer (see 3GPP TS 24.629) API public"
+  bug: "429255861"
+  metadata {
+      purpose: PURPOSE_FEATURE
+  }
+}
+
+# OWNER=grantmenke TARGET=26Q2
+flag {
+  name: "call_endpoint_requested_api"
+  is_exported: true
+  namespace: "telecom"
+  description: "Add a new API InCallService#callEndpointRequested() to the InCallService interface"
+  bug: "426100640"
+  metadata {
+      purpose: PURPOSE_FEATURE
+  }
+}
+
+# OWNER=tgunn TARGET=26Q2
+flag {
+  name: "change_rtt_to_audio"
+  is_exported: true
+  namespace: "telecom"
+  description: "Phone account capability to determine if rtt to audio transition is possible."
+  bug: "425992164"
+  metadata {
+      purpose: PURPOSE_FEATURE
+  }
+}
+
+# OWNER=arunvoddu TARGET=26Q2
+flag {
+  name: "is_using_crs"
+  is_exported: true
+  namespace: "telecom"
+  description: "Add support for customized ringing signal (CRS) feature."
+  bug: "282581376"
+  metadata {
+      purpose: PURPOSE_FEATURE
+  }
+}
+
+# OWNER=stevestatia TARGET=26Q2
+flag {
+  name: "release_icon_as_api"
+  is_exported: true
+  namespace: "telecom"
+  description: "Flag used for unhiding the StatusBarManager's icon APIs."
+  bug: "450092456"
+  metadata {
+      purpose: PURPOSE_FEATURE
+  }
+}
+
+# OWNER=breadley TARGET=26Q2
+flag {
+  name: "telecom_mainline_api"
+  is_exported: true
+  namespace: "telecom"
+  description: "API required to release telecom as a Mainline Module"
+  bug: "443131372"
+  metadata {
+      purpose: PURPOSE_FEATURE
+  }
+}
+
+# OWNER=tgunn TARGET=26Q2
+flag {
+  name: "deprecate_self_managed_cs"
+  is_exported: true
+  namespace: "telecom"
+  description: "Deprecate self managed CS"
+  bug: "168211626"
+  metadata {
+      purpose: PURPOSE_FEATURE
+  }
+}
+
+# OWNER=nagendranb TARGET=26Q2
+flag {
+  name: "opt_out_premium_network"
+  is_exported: true
+  namespace: "telecom"
+  description: "opt out of premium network"
+  bug: "430509489"
+  metadata {
+      purpose: PURPOSE_FEATURE
+  }
+}
+
+# OWNER=breadley TARGET=26Q4
+flag {
+  name: "unhide_capability_transfer"
+  is_exported: true
+  namespace: "telecom"
+  description: "Unhide CAPABILITY_TRANSFER and CAPABILITY_TRANSFER_CONSULTATIVE"
+  bug: "445997472"
+  metadata {
+      purpose: PURPOSE_FEATURE
+  }
+}
+
+# OWNER=grantmenke TARGET=26Q4
+flag {
+  name: "reject_as_missed_api"
+  is_exported: true
+  namespace: "telecom"
+  description: "Feature flag guarding the new CallScreeningService.CallResponse API to reject a call as missed."
+  bug: "490417593"
+  metadata {
+      purpose: PURPOSE_FEATURE
+  }
+}
+
+

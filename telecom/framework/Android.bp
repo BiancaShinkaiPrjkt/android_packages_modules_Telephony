@@ -1,0 +1,218 @@
+// Copyright (C) 2025 The Android Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package {
+    default_team: "trendy_team_fwk_telephony",
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+java_defaults {
+    name: "framework-telecom-non-updatable-defaults",
+    defaults: [
+        "framework-non-updatable-unbundled-defaults",
+    ],
+    static_libs: [
+        "modules-utils-handlerexecutor",
+        "telecom_flags_core_java_lib",
+        "telecom_module_flags-export-java",
+    ],
+    apex_available: ["//apex_available:platform"],
+}
+
+java_defaults {
+    name: "framework-telecom-updatable-defaults",
+    defaults: [
+        "framework-module-defaults",
+    ],
+    apex_available: ["com.android.telephonycore"],
+    srcs: [
+        ":framework-telecom-annotation-sources",
+        ":framework-telecom-ext-annotation-srcs",
+        ":framework-telecom-core-shared-srcs",
+    ],
+    static_libs: [
+        "telecom_flags_core_java_aconfig_java_exported_lib",
+        "telecom_module_flags-java",
+        "modules-utils-list-slice",
+    ],
+    impl_only_static_libs: [
+        "modules-utils-handlerexecutor",
+    ],
+    impl_only_libs: [
+        "framework-connectivity.stubs.module_lib",
+        "unsupportedappusage",
+    ],
+}
+
+soong_config_module_type {
+    name: "framework_telecom_availability_soong_config",
+    module_type: "java_defaults",
+    config_namespace: "ANDROID",
+    bool_variables: [
+        "release_telecom_mainline_module",
+    ],
+    properties: [
+        "defaults",
+    ],
+}
+
+// Swap configuration related to the source of where the SDK lib lives based on the release flag.
+framework_telecom_availability_soong_config {
+    name: "framework-telecom-soong-availability-defaults",
+    soong_config_variables: {
+        release_telecom_mainline_module: {
+            defaults: ["framework-telecom-updatable-defaults"],
+            conditions_default: {
+                defaults: ["framework-telecom-non-updatable-defaults"],
+            },
+        },
+    },
+}
+
+java_defaults {
+    name: "framework-telecom-defaults",
+    srcs: [
+        ":framework-telecom-aidl-export-sources",
+        ":framework-telecom-aidl-internal-sources",
+        ":framework-telecom-internal-sources",
+    ],
+    aidl: {
+        include_dirs: [
+            "frameworks/base/core/java",
+            "frameworks/base/telephony/java",
+            "frameworks/native/aidl/gui", // For Surface.java
+            "frameworks/libs/modules-utils/java", // ParceledListSlice
+        ],
+    },
+    static_libs: [
+        "telecom_flags_core_java_lib",
+        "telephony_flags_core_java_lib",
+    ],
+    libs: [
+        "framework-permission.stubs.module_lib",
+        "framework-permission-s.stubs.module_lib",
+        "androidx.annotation_annotation",
+        "app-compat-annotations",
+        // This strange dep is declared instead of framework-bluetooth.stubs.module_lib to break a
+        // circular dep chain between Telecom, BT, tethering,and connectivity.
+        "sdk_module-lib_current_framework-bluetooth",
+    ],
+    public: {
+        libs: [
+            "sdk_public_current_framework-bluetooth",
+        ],
+    },
+    system: {
+        libs: [
+            "sdk_system_current_framework-bluetooth",
+        ],
+    },
+    module_lib: {
+        libs: [
+            "sdk_module-lib_current_framework-bluetooth",
+        ],
+    },
+}
+
+java_library {
+    name: "framework-telecom-pre-jarjar",
+    defaults: [
+        "framework-telecom-updatable-defaults",
+        "framework-telecom-defaults",
+    ],
+    libs: [
+        "androidx.annotation_annotation",
+        "app-compat-annotations",
+        "framework-connectivity.stubs.module_lib",
+        "unsupportedappusage",
+    ],
+    visibility: [
+        "//packages/modules/Telephony:__subpackages__",
+    ],
+}
+
+soong_config_module_type {
+    name: "framework_telecom_availability_jarjar_soong_config",
+    module_type: "java_defaults",
+    config_namespace: "ANDROID",
+    bool_variables: [
+        "release_telecom_mainline_module",
+    ],
+    properties: [
+        "jarjar_rules",
+    ],
+}
+
+framework_telecom_availability_jarjar_soong_config {
+    name: "framework-telecom-jarjar-soong-availability-defaults",
+    soong_config_variables: {
+        release_telecom_mainline_module: {
+            jarjar_rules: "jarjar-rules.txt",
+            conditions_default: {
+                jarjar_rules: "jarjar-platform-rules.txt",
+            },
+        },
+    },
+}
+
+java_defaults {
+    name: "framework-telecom-jarjar-defaults",
+    defaults: [
+        "framework-telecom-jarjar-soong-availability-defaults",
+    ],
+}
+
+java_sdk_library {
+    name: "framework-telecom",
+    defaults: [
+        "framework-telecom-jarjar-defaults",
+        "framework-telecom-soong-availability-defaults",
+        "framework-telecom-defaults",
+    ],
+    visibility: [
+        "//visibility:public",
+    ],
+    impl_library_visibility: [
+        "//packages/services/Telecomm",
+        "//packages/services/Telephony:__subpackages__",
+        "//packages/modules/Telephony:__subpackages__",
+    ],
+    permitted_packages: [
+        "android.telecom",
+        "com.android.internal",
+        "com.android.server.telecom",
+    ],
+    min_sdk_version: select(release_flag("RELEASE_TELECOM_MAINLINE_MODULE"), {
+        true: "37",
+        default: "36",
+    }),
+    aconfig_declarations: [
+        "telecom_module_flags",
+        "telecom_bugfix_flags",
+    ],
+    lint: {
+        baseline_filename: "lint-baseline.xml",
+    },
+}
+
+platform_compat_config {
+    name: "framework-telecom-compat-config",
+    src: ":framework-telecom",
+}
+
+filegroup {
+    name: "framework-telecom-jarjar-rules",
+    srcs: ["jarjar-rules.txt"],
+    visibility: ["//packages/services/Telecomm"],
+}

@@ -19,11 +19,6 @@ package {
 }
 
 android_test {
-    enabled: select(release_flag("RELEASE_TELEPHONY_MODULE"), {
-        true: true,
-        false: false,
-    }),
-
     name: "CtsTelephonyModuleTests",
     team: "trendy_team_fwk_telephony",
     platform_apis: true,
@@ -32,6 +27,9 @@ android_test {
 
     srcs: [
         "src/**/*.java",
+    ],
+    libs: [
+        "framework-telephony.stubs.module_lib",
     ],
 
     static_libs: [

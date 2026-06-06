@@ -28,11 +28,22 @@ android_app_certificate {
     certificate: "com.android.telephonycore",
 }
 
+// Certificate for the TelecomUi APK in APEX.
+android_app_certificate {
+    name: "com.android.telecomui.certificate",
+    certificate: "com.android.telecomui",
+}
+
+// Certificate for the TelecomServiceResources APK in APEX.
+android_app_certificate {
+    name: "com.android.telecom.resources.certificate",
+    certificate: "com.android.telecom.resources",
+}
+
 apex {
-    // This apex will be enabled using release_telephony_module flag
-    enabled: select(release_flag("RELEASE_TELEPHONY_MODULE"), {
-        true: true,
-        false: false,
+    compat_configs: select(release_flag("RELEASE_TELECOM_MAINLINE_MODULE"), {
+        true: ["framework-telecom-compat-config"],
+        default: [],
     }),
 
     name: "com.android.telephonycore",
@@ -41,7 +52,22 @@ apex {
     key: "com.android.telephonycore.key",
     certificate: ":com.android.telephonycore.certificate",
     defaults: ["b-launched-apex-module"],
+    apps: select(release_flag("RELEASE_TELECOM_MAINLINE_MODULE"), {
+        true: [
+            "TelecomUi",
+            "TelecomServiceResources",
+        ],
+        default: [],
+    }),
+    prebuilts: select(release_flag("RELEASE_TELECOM_MAINLINE_MODULE"), {
+        true: ["com.android.server.telecomui-default-permissions.xml"],
+        default: [],
+    }),
     bootclasspath_fragments: ["com.android.telephony-bootclasspath-fragment"],
+    systemserverclasspath_fragments: select(release_flag("RELEASE_TELECOM_MAINLINE_MODULE"), {
+        true: ["com.android.telephony-systemserverclasspath-fragment"],
+        default: [],
+    }),
     licenses: [
         "Android-Apache-2.0",
         "opensourcerequest",
@@ -50,14 +76,13 @@ apex {
 
 // Encapsulate the contributions made by the com.android.telephonycore to the bootclasspath.
 bootclasspath_fragment {
-    // This fragment will be enabled using release_telephony_module flag
-    enabled: select(release_flag("RELEASE_TELEPHONY_MODULE"), {
-        true: true,
-        false: false,
-    }),
-
     name: "com.android.telephony-bootclasspath-fragment",
-    contents: ["framework-telephony"],
+    contents: [
+        "framework-telephony",
+    ] + select(release_flag("RELEASE_TELECOM_MAINLINE_MODULE"), {
+        true: ["framework-telecom"],
+        default: [],
+    }),
     apex_available: ["com.android.telephonycore"],
     hidden_api: {
         split_packages: ["*"], // TODO(b/409547011) be more specific
@@ -79,19 +104,40 @@ bootclasspath_fragment {
         // Needed to access platform APIs.
         "android-non-updatable",
     ],
+
+    min_sdk_version: "36",
 }
 
 sdk {
-    // This sdk will be enabled using release_telephony_module flag
-    enabled: select(release_flag("RELEASE_TELEPHONY_MODULE"), {
-        true: true,
-        false: false,
-    }),
-
     name: "telephony-module-sdk",
     apexes: [
         // Adds exportable dependencies of the APEX to the sdk,
         // e.g. *classpath_fragments.
         "com.android.telephonycore",
+    ],
+}
+
+systemserverclasspath_fragment {
+    name: "com.android.telephony-systemserverclasspath-fragment",
+    enabled: select(release_flag("RELEASE_TELECOM_MAINLINE_MODULE"), {
+        true: true,
+        default: false,
+    }),
+    contents: ["service-telecom"],
+    apex_available: ["com.android.telephonycore"],
+    min_sdk_version: "37",
+}
+
+filegroup {
+    name: "preinstalled-packages-com.android.server.telecomui.xml",
+    srcs: [
+        "preinstalled-packages-com.android.server.telecomui.xml",
+    ],
+}
+
+filegroup {
+    name: "preinstalled-packages-com.android.server.telecom.resources.xml",
+    srcs: [
+        "preinstalled-packages-com.android.server.telecom.resources.xml",
     ],
 }
