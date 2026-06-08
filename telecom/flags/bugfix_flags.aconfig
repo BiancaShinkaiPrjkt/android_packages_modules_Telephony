@@ -264,3 +264,14 @@ flag {
       purpose: PURPOSE_BUGFIX
   }
 }
+
+# OWNER=oscarazu TARGET=26Q3
+flag {
+  name: "asha_ringer_vibrate_fix"
+  namespace: "telecom"
+  description: "Enable active routing to ASHA Hearing Aids during incoming call ringing in Vibrate Mode."
+  bug: "485085057"
+  metadata {
+      purpose: PURPOSE_BUGFIX
+  }
+}
