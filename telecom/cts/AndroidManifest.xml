@@ -18,7 +18,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="android.telephony.module.telecom.cts">
 
-    <uses-sdk android:minSdkVersion="36" android:targetSdkVersion="36" />
+    <uses-sdk android:minSdkVersion="37" android:targetSdkVersion="37" />
 
     <application android:label="CtsTelecomModuleTests">
     </application>
