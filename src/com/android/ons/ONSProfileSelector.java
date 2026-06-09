@@ -31,6 +31,7 @@ import android.os.HandlerThread;
 import android.os.Looper;
 import android.os.Message;
 import android.os.RemoteException;
+import android.os.SystemClock;
 import android.telephony.AvailableNetworkInfo;
 import android.telephony.CellInfo;
 import android.telephony.CellInfoLte;
@@ -805,20 +806,41 @@ public class ONSProfileSelector {
      */
     public void selectProfileForData(int subId, boolean needValidation,
             ISetOpportunisticDataCallback callbackStub) {
+        if (Flags.enableOnsTelemetry()) {
+            int callerType = enforceModifyPhoneStatePermission(mContext)
+                    ? OnsMetricsStats.CALLER_SYSTEM : OnsMetricsStats.CALLER_CARRIER_APP;
+
+            int direction = (subId == SubscriptionManager.DEFAULT_SUBSCRIPTION_ID)
+                    ? OnsMetricsStats.DIRECTION_CLEAR_PREFERRED
+                    : OnsMetricsStats.DIRECTION_SET_PREFERRED;
+
+            int carrierId = getSimCarrierId(subId);
+
+            LoggingSetOpptCallback loggingCallback = new LoggingSetOpptCallback(
+                    callbackStub, callerType, direction, needValidation, carrierId);
+
+            executeSelectProfileForData(subId, needValidation, loggingCallback);
+        } else {
+            executeSelectProfileForData(subId, needValidation, callbackStub);
+        }
+    }
+
+    private void executeSelectProfileForData(int subId, boolean needValidation,
+            ISetOpportunisticDataCallback callback) {
         if ((subId == SubscriptionManager.DEFAULT_SUBSCRIPTION_ID)
                 || (isOpportunisticSub(subId) && mSubscriptionManager.isActiveSubId(subId))) {
             try {
                 mSubscriptionManager.setPreferredDataSubscriptionId(subId, needValidation,
-                        mHandler::post, result -> sendSetOpptCallbackHelper(callbackStub, result));
+                        mHandler::post, result -> sendSetOpptCallbackHelper(callback, result));
             } catch (Exception ex) {
                 log("setPreferredDataSubscriptionId failed. subId=" + subId + ", needValidation="
                         + needValidation + ", ex=" + ex);
                 if (Compatibility.isChangeEnabled(
                         OpportunisticNetworkService.CALLBACK_ON_MORE_ERROR_CODE_CHANGE)) {
-                    sendSetOpptCallbackHelper(callbackStub,
+                    sendSetOpptCallbackHelper(callback,
                             TelephonyManager.SET_OPPORTUNISTIC_SUB_REMOTE_SERVICE_EXCEPTION);
                 } else {
-                    sendSetOpptCallbackHelper(callbackStub,
+                    sendSetOpptCallbackHelper(callback,
                             TelephonyManager.SET_OPPORTUNISTIC_SUB_VALIDATION_FAILED);
                 }
                 return;
@@ -829,14 +851,14 @@ public class ONSProfileSelector {
             if (Compatibility.isChangeEnabled(
                     OpportunisticNetworkService.CALLBACK_ON_MORE_ERROR_CODE_CHANGE)) {
                 if (isOpportunisticSub(subId)) {
-                    sendSetOpptCallbackHelper(callbackStub,
+                    sendSetOpptCallbackHelper(callback,
                             TelephonyManager.SET_OPPORTUNISTIC_SUB_INACTIVE_SUBSCRIPTION);
                 } else {
-                    sendSetOpptCallbackHelper(callbackStub,
+                    sendSetOpptCallbackHelper(callback,
                             TelephonyManager.SET_OPPORTUNISTIC_SUB_NO_OPPORTUNISTIC_SUB_AVAILABLE);
                 }
             } else {
-                sendSetOpptCallbackHelper(callbackStub,
+                sendSetOpptCallbackHelper(callback,
                         TelephonyManager.SET_OPPORTUNISTIC_SUB_INACTIVE_SUBSCRIPTION);
             }
         }
@@ -951,6 +973,21 @@ public class ONSProfileSelector {
                 AsyncTask.SERIAL_EXECUTOR, mProfileChangeListener);
     }
 
+    private int getSimCarrierId(int subId) {
+        if (subId == SubscriptionManager.INVALID_SUBSCRIPTION_ID
+                || subId == SubscriptionManager.DEFAULT_SUBSCRIPTION_ID) {
+            return -1;
+        }
+        SubscriptionInfo subInfo = mSubscriptionManager.getActiveSubscriptionInfo(subId);
+        return (subInfo != null) ? subInfo.getCarrierId() : -1;
+    }
+
+    private boolean enforceModifyPhoneStatePermission(Context context) {
+        return context.checkCallingOrSelfPermission(
+                android.Manifest.permission.MODIFY_PHONE_STATE)
+                == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
     private void log(String msg) {
         Log.d(TAG, msg);
     }
@@ -989,5 +1026,81 @@ public class ONSProfileSelector {
             pw.decreaseIndent();
         }
         mNetworkScanCtlr.dump(fd, printWriter, args);
+    }
+
+    @VisibleForTesting
+    static int mapPreferredSwitchResult(int resultCode) {
+        return switch (resultCode) {
+            case TelephonyManager.SET_OPPORTUNISTIC_SUB_SUCCESS ->
+                OnsMetricsStats.PREFER_SWITCH_SUCCESS;
+            case TelephonyManager.SET_OPPORTUNISTIC_SUB_VALIDATION_FAILED ->
+                OnsMetricsStats.PREFER_SWITCH_VALIDATION_FAILED;
+            case TelephonyManager.SET_OPPORTUNISTIC_SUB_INACTIVE_SUBSCRIPTION,
+                 TelephonyManager.SET_OPPORTUNISTIC_SUB_NO_OPPORTUNISTIC_SUB_AVAILABLE ->
+                OnsMetricsStats.PREFER_SWITCH_INACTIVE_SUB;
+            case TelephonyManager.SET_OPPORTUNISTIC_SUB_REMOTE_SERVICE_EXCEPTION ->
+                OnsMetricsStats.PREFER_SWITCH_PERMISSION_DENIED;
+            default ->
+                OnsMetricsStats.PREFER_SWITCH_UNKNOWN;
+        };
+    }
+
+    private class LoggingSetOpptCallback implements ISetOpportunisticDataCallback {
+        private static final String TAG = "LoggingSetOpptCallback";
+        private final ISetOpportunisticDataCallback mClientCallback;
+        private final long mStartTimeRealtime;
+        private final int mCallerType;
+        private final int mDirection;
+        private final boolean mIsValidationRequested;
+        private final int mCarrierId;
+
+        LoggingSetOpptCallback(ISetOpportunisticDataCallback clientCallback,
+                int callerType, int direction, boolean isValidationRequested, int carrierId) {
+            mClientCallback = clientCallback;
+            mStartTimeRealtime = android.os.SystemClock.elapsedRealtime();
+            mCallerType = callerType;
+            mDirection = direction;
+            mIsValidationRequested = isValidationRequested;
+            mCarrierId = carrierId;
+        }
+
+        @Override
+        public android.os.IBinder asBinder() {
+            return mClientCallback != null ? mClientCallback.asBinder() : null;
+        }
+
+        @Override
+        public void onComplete(int result) {
+            long latencyMillis = android.os.SystemClock.elapsedRealtime() - mStartTimeRealtime;
+            int telemetryResult = mapPreferredSwitchResult(result);
+
+            logMetric(telemetryResult, latencyMillis);
+
+            if (mClientCallback != null) {
+                try {
+                    mClientCallback.onComplete(result);
+                } catch (RemoteException exception) {
+                    log("RemoteException triggering client callback: " + exception);
+                }
+            }
+        }
+
+        private void logMetric(int telemetryResult, long latencyMillis) {
+            long validationLatencyMillis = mIsValidationRequested ? latencyMillis : 0;
+
+            Log.d(TAG, "metrics flag enabled - logging OnsPreferredSubSwitch: outcome="
+                    + telemetryResult + ", latency=" + latencyMillis + "ms, validationLatency="
+                    + validationLatencyMillis + "ms");
+
+            OnsMetricsStats.logPreferredSubSwitch(
+                    telemetryResult,
+                    mCallerType,
+                    mDirection,
+                    mIsValidationRequested,
+                    mCarrierId,
+                    latencyMillis,
+                    validationLatencyMillis
+            );
+        }
     }
 }

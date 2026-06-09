@@ -31,6 +31,7 @@ import static org.mockito.Mockito.verify;
 
 import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.os.HandlerThread;
 import android.os.IBinder;
 import android.os.ServiceManager;
@@ -193,8 +194,11 @@ public class ONSProfileSelectorTest extends ONSBaseTest {
         super.tearDown();
     }
 
-    // Set mock expectations before invoking.
     private void initONSProfileSelector() {
+        initONSProfileSelector(mContext);
+    }
+
+    private void initONSProfileSelector(Context context) {
         runUntilReady(
                 () -> {
                     new HandlerThread("ONSProfileSelectorTest") {
@@ -202,7 +206,7 @@ public class ONSProfileSelectorTest extends ONSBaseTest {
                         protected void onLooperPrepared() {
                             mONSProfileSelector =
                                     new MyONSProfileSelector(
-                                            mContext, mONSProfileSelectionCallback);
+                                             context, mONSProfileSelectionCallback);
                             setReady(true);
                         }
                     }.start();
@@ -539,6 +543,94 @@ public class ONSProfileSelectorTest extends ONSBaseTest {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_ENABLE_ONS_TELEMETRY)
+    public void testSelectProfileForDataWithValidSub_telemetryEnabled_systemCaller() {
+        Context mockContext = org.mockito.Mockito.mock(Context.class);
+        doReturn(Context.TELEPHONY_SUBSCRIPTION_SERVICE).when(mockContext)
+                .getSystemServiceName(SubscriptionManager.class);
+        doReturn(Context.TELEPHONY_SERVICE).when(mockContext)
+                .getSystemServiceName(TelephonyManager.class);
+        doReturn(Context.EUICC_SERVICE).when(mockContext)
+                .getSystemServiceName(EuiccManager.class);
+        doReturn(mSubscriptionManager).when(mockContext)
+                .getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE);
+        doReturn(mMockTelephonyManager).when(mockContext)
+                .getSystemService(Context.TELEPHONY_SERVICE);
+        doReturn(mMockEuiccManager).when(mockContext)
+                .getSystemService(Context.EUICC_SERVICE);
+        doReturn(mSubscriptionBoundTelephonyManager).when(mMockTelephonyManager)
+                .createForSubscriptionId(anyInt());
+        doReturn(PackageManager.PERMISSION_GRANTED)
+                .when(mockContext).checkCallingOrSelfPermission(
+                        android.Manifest.permission.MODIFY_PHONE_STATE);
+
+        SubscriptionInfo subscriptionInfo =
+                new SubscriptionInfo.Builder()
+                        .setId(5)
+                        .setSimSlotIndex(1)
+                        .setMcc("310")
+                        .setMnc("210")
+                        .build();
+        addActiveSubscriptions(List.of(subscriptionInfo));
+        addOppSubscriptions(List.of(subscriptionInfo));
+        initONSProfileSelector(mockContext);
+        int resultFromSubMan = 42;
+
+        runUntilReady(
+                () -> {
+                    mONSProfileSelector.updateOppSubs();
+                    mONSProfileSelector.selectProfileForData(5, false, mSetOppDataCallback);
+                    verifySetPreferredDataSubIdWithResult(5, false, resultFromSubMan);
+                });
+
+        assertEquals(resultFromSubMan, mResult);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_ONS_TELEMETRY)
+    public void testSelectProfileForDataWithValidSub_telemetryEnabled_carrierCaller() {
+        Context mockContext = org.mockito.Mockito.mock(Context.class);
+        doReturn(Context.TELEPHONY_SUBSCRIPTION_SERVICE).when(mockContext)
+                .getSystemServiceName(SubscriptionManager.class);
+        doReturn(Context.TELEPHONY_SERVICE).when(mockContext)
+                .getSystemServiceName(TelephonyManager.class);
+        doReturn(Context.EUICC_SERVICE).when(mockContext)
+                .getSystemServiceName(EuiccManager.class);
+        doReturn(mSubscriptionManager).when(mockContext)
+                .getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE);
+        doReturn(mMockTelephonyManager).when(mockContext)
+                .getSystemService(Context.TELEPHONY_SERVICE);
+        doReturn(mMockEuiccManager).when(mockContext)
+                .getSystemService(Context.EUICC_SERVICE);
+        doReturn(mSubscriptionBoundTelephonyManager).when(mMockTelephonyManager)
+                .createForSubscriptionId(anyInt());
+        doReturn(PackageManager.PERMISSION_DENIED)
+                .when(mockContext).checkCallingOrSelfPermission(
+                        android.Manifest.permission.MODIFY_PHONE_STATE);
+
+        SubscriptionInfo subscriptionInfo =
+                new SubscriptionInfo.Builder()
+                        .setId(5)
+                        .setSimSlotIndex(1)
+                        .setMcc("310")
+                        .setMnc("210")
+                        .build();
+        addActiveSubscriptions(List.of(subscriptionInfo));
+        addOppSubscriptions(List.of(subscriptionInfo));
+        initONSProfileSelector(mockContext);
+        int resultFromSubMan = 42;
+
+        runUntilReady(
+                () -> {
+                    mONSProfileSelector.updateOppSubs();
+                    mONSProfileSelector.selectProfileForData(5, false, mSetOppDataCallback);
+                    verifySetPreferredDataSubIdWithResult(5, false, resultFromSubMan);
+                });
+
+        assertEquals(resultFromSubMan, mResult);
+    }
+
+    @Test
     public void testStartProfileSelectionSuccessWithSameArgumentsAgain() {
         SubscriptionInfo subscriptionInfo1 =
                 new SubscriptionInfo.Builder()
@@ -600,6 +692,35 @@ public class ONSProfileSelectorTest extends ONSBaseTest {
                 });
 
         assertEquals(TelephonyManager.UPDATE_AVAILABLE_NETWORKS_SUCCESS, mResult);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_ONS_TELEMETRY)
+    public void testMapPreferredSwitchResult() {
+        assertEquals(OnsMetricsStats.PREFER_SWITCH_SUCCESS,
+                ONSProfileSelector.mapPreferredSwitchResult(
+                        TelephonyManager.SET_OPPORTUNISTIC_SUB_SUCCESS));
+
+        assertEquals(OnsMetricsStats.PREFER_SWITCH_VALIDATION_FAILED,
+                ONSProfileSelector.mapPreferredSwitchResult(
+                        TelephonyManager.SET_OPPORTUNISTIC_SUB_VALIDATION_FAILED));
+
+        assertEquals(OnsMetricsStats.PREFER_SWITCH_INACTIVE_SUB,
+                ONSProfileSelector.mapPreferredSwitchResult(
+                        TelephonyManager.SET_OPPORTUNISTIC_SUB_INACTIVE_SUBSCRIPTION));
+
+        assertEquals(OnsMetricsStats.PREFER_SWITCH_INACTIVE_SUB,
+                ONSProfileSelector.mapPreferredSwitchResult(
+                        TelephonyManager.SET_OPPORTUNISTIC_SUB_NO_OPPORTUNISTIC_SUB_AVAILABLE));
+
+        assertEquals(OnsMetricsStats.PREFER_SWITCH_PERMISSION_DENIED,
+                ONSProfileSelector.mapPreferredSwitchResult(
+                        TelephonyManager.SET_OPPORTUNISTIC_SUB_REMOTE_SERVICE_EXCEPTION));
+
+        assertEquals(OnsMetricsStats.PREFER_SWITCH_UNKNOWN,
+                ONSProfileSelector.mapPreferredSwitchResult(-1));
+        assertEquals(OnsMetricsStats.PREFER_SWITCH_UNKNOWN,
+                ONSProfileSelector.mapPreferredSwitchResult(999));
     }
 
     @Test
