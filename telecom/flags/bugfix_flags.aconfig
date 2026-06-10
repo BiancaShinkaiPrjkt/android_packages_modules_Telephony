@@ -1,17 +1,5 @@
 package: "com.android.internal.telecom.flags"
 container: "com.android.telephonycore"
-
-# OWNER=grantmenke TARGET=26Q2
- flag {
-   name: "get_main_user_for_block_checker"
-   namespace: "telecom"
-   description: "When enabled, the block checker will use the main user's context instead of the call's associated user."
-   bug: "445311509"
-   metadata {
-       purpose: PURPOSE_BUGFIX
-   }
- }
-
 # OWNER=tjstuart TARGET=26Q1
 flag {
   name: "disconnect_on_timeout_while_disconnecting"
@@ -260,6 +248,17 @@ flag {
   namespace: "telecom"
   description: "Support routing to multiple ASHA hearing aid devices by tracking their unique hiSyncIds."
   bug: "491355480"
+  metadata {
+      purpose: PURPOSE_BUGFIX
+  }
+}
+
+# OWNER=oscarazu TARGET=26Q3
+flag {
+  name: "asha_ringer_vibrate_fix"
+  namespace: "telecom"
+  description: "Enable active routing to ASHA Hearing Aids during incoming call ringing in Vibrate Mode."
+  bug: "485085057"
   metadata {
       purpose: PURPOSE_BUGFIX
   }
