@@ -55,7 +55,7 @@ package android.telecom {
     field @FlaggedApi("android.telecom.flags.is_using_crs") public static final int CRS_MEDIA_TYPE_VIDEO = 2; // 0x2
     field public static final String EVENT_CLEAR_DIAGNOSTIC_MESSAGE = "android.telecom.event.CLEAR_DIAGNOSTIC_MESSAGE";
     field public static final String EVENT_DISPLAY_DIAGNOSTIC_MESSAGE = "android.telecom.event.DISPLAY_DIAGNOSTIC_MESSAGE";
-    field @FlaggedApi("android.telecom.flags.phone_account_changed") public static final String EVENT_PHONE_ACCOUNT_CHANGED = "android.telecom.event.PHONE_ACCOUNT_CHANGED";
+    field public static final String EVENT_PHONE_ACCOUNT_CHANGED = "android.telecom.event.PHONE_ACCOUNT_CHANGED";
     field @FlaggedApi("com.android.server.telecom.flags.business_call_composer") public static final String EXTRA_ASSERTED_DISPLAY_NAME = "android.telecom.extra.ASSERTED_DISPLAY_NAME";
     field @FlaggedApi("android.telecom.flags.is_using_crs") public static final String EXTRA_CRS_AUDIO_MODE = "android.telecom.extra.CRS_AUDIO_MODE";
     field @FlaggedApi("android.telecom.flags.is_using_crs") public static final String EXTRA_CRS_MEDIA_TYPE = "android.telecom.extra.CRS_MEDIA_TYPE";
