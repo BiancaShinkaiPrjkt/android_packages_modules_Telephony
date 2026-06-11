@@ -144,15 +144,6 @@ flag {
   }
 }
 
-# OWNER=grantmenke TARGET=26Q2
-flag {
-  name: "move_get_tty_mode_to_telephony_manager"
-  namespace: "telecom"
-  is_exported: true
-  description: "Moving getTTYMode to TelephonyManager as part of Telecom mainline modularization"
-  bug: "433987834"
-}
-
 # OWNER=kiranmr TARGET=26Q2
 flag {
   name: "call_details_get_associated_user_api2"
