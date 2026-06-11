@@ -64,7 +64,6 @@ import java.io.PrintWriter;
 import java.util.HashMap;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * OpportunisticNetworkService implements ions.
@@ -81,12 +80,6 @@ import java.util.concurrent.locks.ReentrantLock;
  * - Post work for external calls to a handler as soon as preconditions are checked
  * - External calls that cannot be posted to a handler must ensure they are locking any accessed
  *   state
- *
- * Note: Until com.android.internal.telephony.flags.ons_thread_consolidation is cleaned up, an older
- * threading model exists in parallel to the previously described model. This model involves
- * separate threads for OpportunisticNetworkService, ONSProfileSelector, and
- * ONSNetworkScanCtrl. Locking and which thread work should be run on is not consistent and should
- * be altered with caution.
  */
 public class OpportunisticNetworkService extends Service {
     @VisibleForTesting protected Context mContext;
@@ -97,14 +90,13 @@ public class OpportunisticNetworkService extends Service {
     private ONSStats mONSStats;
     private Handler mHandler = null;
 
-    private final FlaggedLock mFlaggedLock =
-            new FlaggedLock(new ReentrantLock(), Flags.onsThreadConsolidation());
-    @GuardedBy("mFlaggedLock")
+    private final Object mLock = new Object();
+    @GuardedBy("mLock")
     @VisibleForTesting protected boolean mIsEnabled;
     @VisibleForTesting protected ONSProfileSelector mProfileSelector;
-    @GuardedBy("mFlaggedLock")
+    @GuardedBy("mLock")
     private SharedPreferences mSharedPref;
-    @GuardedBy("mFlaggedLock")
+    @GuardedBy("mLock")
     @VisibleForTesting protected HashMap<String, ONSConfigInput> mONSConfigInputHashMap;
     private int mVendorApiLevel;
 
@@ -152,17 +144,14 @@ public class OpportunisticNetworkService extends Service {
         mHandler = new Handler(Looper.myLooper()) {
             @Override
             public void handleMessage(Message msg) {
-                // With flag, mONSConfigInputMap locking is handled via setCarrierAppConfig
-                mFlaggedLock.runLockedWhenDisabled(() -> {
-                    switch (msg.what) {
-                        case MSG_SIM_STATE_CHANGE:
-                            handleSimStateChange();
-                            break;
-                        default:
-                            log("invalid message");
-                            break;
-                    }
-                });
+                switch (msg.what) {
+                    case MSG_SIM_STATE_CHANGE:
+                        handleSimStateChange();
+                        break;
+                    default:
+                        log("invalid message");
+                        break;
+                }
             }
         };
     }
@@ -365,7 +354,7 @@ public class OpportunisticNetworkService extends Service {
 
             final long identity = Binder.clearCallingIdentity();
             try {
-                runOrPostToWorkerThread(() ->
+                mHandler.post(() ->
                     mProfileSelector.selectProfileForData(subId, needValidation, callback));
             } finally {
                 Binder.restoreCallingIdentity(identity);
@@ -439,7 +428,7 @@ public class OpportunisticNetworkService extends Service {
 
                 final long identity = Binder.clearCallingIdentity();
                 try {
-                    runOrPostToWorkerThread(() ->
+                    mHandler.post(() ->
                         handleSystemAppAvailableNetworks(availableNetworks, callback));
                 } finally {
                     Binder.restoreCallingIdentity(identity);
@@ -452,8 +441,7 @@ public class OpportunisticNetworkService extends Service {
                 enforceTelephonyFeatureWithException(callingPackage,
                         PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS, "updateAvailableNetworks");
 
-                if (Flags.onsThreadConsolidation() && availableNetworks != null
-                        && !availableNetworks.isEmpty()) {
+                if (availableNetworks != null && !availableNetworks.isEmpty()) {
                     if (!enforceAvailableNetworksSize(availableNetworks, callback)) {
                         return;
                     }
@@ -468,28 +456,14 @@ public class OpportunisticNetworkService extends Service {
                     }
                 }
 
-                if (Flags.onsThreadConsolidation()) {
-                    final long identity = Binder.clearCallingIdentity();
-                    try {
-                        runOrPostToWorkerThread(() ->
-                            handleCarrierAppAvailableNetworks(availableNetworks, callback,
-                                    callingPackage));
-                    } finally {
-                        Binder.restoreCallingIdentity(identity);
-                    }
-                } else {
-                    runOrPostToWorkerThread(() ->
+                final long identity = Binder.clearCallingIdentity();
+                try {
+                    mHandler.post(() ->
                         handleCarrierAppAvailableNetworks(availableNetworks, callback,
                                 callingPackage));
+                } finally {
+                    Binder.restoreCallingIdentity(identity);
                 }
-            }
-        }
-
-        private void runOrPostToWorkerThread(Runnable task) {
-            if (Flags.onsThreadConsolidation()) {
-                mHandler.post(task);
-            } else {
-                task.run();
             }
         }
 
@@ -747,59 +721,6 @@ public class OpportunisticNetworkService extends Service {
             IUpdateAvailableNetworksCallback callbackStub, String callingPackage) {
         boolean isEnabled = getEnableState();
         if (availableNetworks != null && !availableNetworks.isEmpty()) {
-            if (!Flags.onsThreadConsolidation()) {
-                /* carrier apps should report only subscription */
-                if (availableNetworks.size() > 1) {
-                    log("Carrier app should not pass more than one subscription");
-                    if (Compatibility.isChangeEnabled(CALLBACK_ON_MORE_ERROR_CODE_CHANGE)) {
-                        sendUpdateNetworksCallbackHelper(callbackStub,
-                                TelephonyManager
-                                        .UPDATE_AVAILABLE_NETWORKS_MULTIPLE_NETWORKS_NOT_SUPPORTED);
-                    } else {
-                        sendUpdateNetworksCallbackHelper(callbackStub,
-                                TelephonyManager.UPDATE_AVAILABLE_NETWORKS_INVALID_ARGUMENTS);
-                    }
-                    return;
-                }
-
-                if (!mProfileSelector.hasOpportunisticSub(availableNetworks)) {
-                    log("No opportunistic subscriptions received");
-                    if (Compatibility.isChangeEnabled(CALLBACK_ON_MORE_ERROR_CODE_CHANGE)) {
-                        sendUpdateNetworksCallbackHelper(callbackStub,
-                                TelephonyManager
-                                        .UPDATE_AVAILABLE_NETWORKS_NO_OPPORTUNISTIC_SUB_AVAILABLE);
-                    } else {
-                        sendUpdateNetworksCallbackHelper(callbackStub,
-                                TelephonyManager.UPDATE_AVAILABLE_NETWORKS_INVALID_ARGUMENTS);
-                    }
-                    return;
-                }
-
-                for (AvailableNetworkInfo availableNetworkInfo : availableNetworks) {
-                    final long identity = Binder.clearCallingIdentity();
-                    boolean isActiveSubId = false;
-                    try {
-                        isActiveSubId =
-                                mSubscriptionManager.isActiveSubId(availableNetworkInfo.getSubId());
-                    } finally {
-                        Binder.restoreCallingIdentity(identity);
-                    }
-                    if (isActiveSubId) {
-                        TelephonyPermissions.enforceCallingOrSelfCarrierPrivilege(mContext,
-                            availableNetworkInfo.getSubId(), "updateAvailableNetworks");
-                    } else {
-                        // check if the app has opportunistic carrier permission
-                        if (!hasOpportunisticSubPrivilege(callingPackage,
-                            availableNetworkInfo.getSubId())) {
-                            log("No carrier privilege for opportunistic subscription");
-                            sendUpdateNetworksCallbackHelper(callbackStub,
-                                TelephonyManager.UPDATE_AVAILABLE_NETWORKS_NO_CARRIER_PRIVILEGE);
-                            return;
-                        }
-                    }
-                }
-            }
-
             final long identity = Binder.clearCallingIdentity();
             try {
                 SubscriptionInfo subscriptionInfo = mSubscriptionManager.getDefaultVoiceSubscriptionInfo();
@@ -955,7 +876,9 @@ public class OpportunisticNetworkService extends Service {
     }
 
     @Nullable private ONSConfigInput getAppConfig(@NonNull String key) {
-        return mFlaggedLock.runLockedWhenEnabled(() -> mONSConfigInputHashMap.get(key));
+        synchronized (mLock) {
+            return mONSConfigInputHashMap.get(key);
+        }
     }
 
     private void setCarrierAppConfig(ONSConfigInput config) {
@@ -967,18 +890,22 @@ public class OpportunisticNetworkService extends Service {
     }
 
     private void setAppConfig(@NonNull String key, ONSConfigInput config) {
-        mFlaggedLock.runLockedWhenEnabled(() -> mONSConfigInputHashMap.put(key, config));
+        synchronized (mLock) {
+            mONSConfigInputHashMap.put(key, config);
+        }
     }
 
     private void updateEnableState(boolean enable) {
-        mFlaggedLock.runLockedWhenEnabled(() -> {
+        synchronized (mLock) {
             mIsEnabled = enable;
             mSharedPref.edit().putBoolean(PREF_ENABLED, mIsEnabled).apply();
-        });
+        }
     }
 
     private boolean getEnableState() {
-        return mFlaggedLock.runLockedWhenEnabled(() -> mIsEnabled);
+        synchronized (mLock) {
+            return mIsEnabled;
+        }
     }
 
     /**
@@ -987,30 +914,28 @@ public class OpportunisticNetworkService extends Service {
      * @param enable enable(true) or disable(false)
      */
     private void enableOpportunisticNetwork(boolean enable) {
-        mFlaggedLock.runLockedWhenDisabled(() -> {
-            if (getEnableState() == enable) {
-                return;
+        if (getEnableState() == enable) {
+            return;
+        }
+        updateEnableState(enable);
+        if (!getEnableState()) {
+            mProfileSelector.stopProfileSelection(null);
+        } else {
+            ONSConfigInput carrierConfig = getCarrierAppConfig();
+            ONSConfigInput systemConfig = getSystemAppConfig();
+            if (carrierConfig != null
+                    && carrierConfig.availableNetworkInfos() != null) {
+                mProfileSelector.startProfileSelection(
+                        carrierConfig.availableNetworkInfos(),
+                        carrierConfig.availableNetworkCallback());
+            } else if (systemConfig != null
+                    && systemConfig.availableNetworkInfos() != null) {
+                mProfileSelector.startProfileSelection(
+                        systemConfig.availableNetworkInfos(),
+                        systemConfig.availableNetworkCallback());
             }
-            updateEnableState(enable);
-            if (!getEnableState()) {
-                mProfileSelector.stopProfileSelection(null);
-            } else {
-                ONSConfigInput carrierConfig = getCarrierAppConfig();
-                ONSConfigInput systemConfig = getSystemAppConfig();
-                if (carrierConfig != null
-                        && carrierConfig.availableNetworkInfos() != null) {
-                    mProfileSelector.startProfileSelection(
-                            carrierConfig.availableNetworkInfos(),
-                            carrierConfig.availableNetworkCallback());
-                } else if (systemConfig != null
-                        && systemConfig.availableNetworkInfos() != null) {
-                    mProfileSelector.startProfileSelection(
-                            systemConfig.availableNetworkInfos(),
-                            systemConfig.availableNetworkCallback());
-                }
-            }
-            logDebug("service is enable state " + getEnableState());
-        });
+        }
+        logDebug("service is enable state " + getEnableState());
     }
 
     /**

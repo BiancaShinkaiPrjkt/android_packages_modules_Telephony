@@ -39,7 +39,6 @@ import android.util.ArraySet;
 import android.util.Log;
 
 import com.android.internal.annotations.VisibleForTesting;
-import com.android.internal.telephony.flags.Flags;
 import com.android.internal.util.ArrayUtils;
 
 import java.io.FileDescriptor;
@@ -49,7 +48,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * ONSNetworkScanCtlr accepts NetworkScan requests, performs NetworkScan and notifies registrants
@@ -57,11 +55,6 @@ import java.util.concurrent.locks.ReentrantLock;
  *
  * Thread safety: ONSNetworkScanCtlr instantiates a handler using the ONS worker
  * thread. ONSNetworkScanCtlr has no state access outside of the ONS worker thread.
- *
- * Note: Until com.android.internal.telephony.flags.ons_thread_consolidation is cleaned up, an older
- * threading model exists in parallel to the previously described model. In the older model,
- * ONSNetworkScanCtlr has its own HandlerThread to post work to. Locking and which thread work
- * should be run on is not consistent and should be altered with caution.
  */
 public class ONSNetworkScanCtlr {
     private static final String TAG = "ONSNetworkScanCtlr";
@@ -69,8 +62,6 @@ public class ONSNetworkScanCtlr {
     private static final int SEARCH_PERIODICITY_FAST = (int) TimeUnit.MINUTES.toSeconds(1);
     private static final int MAX_SEARCH_TIME = (int) TimeUnit.MINUTES.toSeconds(1);
     private static final int SCAN_RESTART_TIME = (int) TimeUnit.MINUTES.toMillis(1);
-    private final FlaggedLock mFlaggedLock =
-            new FlaggedLock(new ReentrantLock(), Flags.onsThreadConsolidation());
 
     /** Message  to handle scan responses from modem */
     private static final int MSG_SCAN_RESULTS_AVAILABLE = 1;
@@ -180,36 +171,33 @@ public class ONSNetworkScanCtlr {
      * Analyze scan results
      * @param results contains all available cells matching the scan request at current location.
      */
-    public void analyzeScanResults(List<CellInfo> results) {
+    private void analyzeScanResults(List<CellInfo> results) {
         // Inform registrants about availability of network
         if (!mIsScanActive || results == null) {
           return;
         }
         mIs4gScanEnabled = getIs4gScanEnabled();
         List<CellInfo> filteredResults = new ArrayList<>();
-        // With this flag, ONSNetworkScanCtlr no longer has any protected state.
-        mFlaggedLock.runLockedWhenDisabled(() -> {
-            for (CellInfo cellInfo : results) {
-                if (mMccMncs.contains(getMccMnc(cellInfo))) {
-                    if (cellInfo instanceof CellInfoNr) {
-                        CellInfoNr nrCellInfo = (CellInfoNr) cellInfo;
-                        int ssRsrp = ((CellSignalStrengthNr) nrCellInfo.getCellSignalStrength())
-                                .getSsRsrp();
-                        logDebug("cell info ssRsrp: " + ssRsrp);
-                        if (ssRsrp >= mSsRsrpEntryThreshold) {
-                            filteredResults.add(cellInfo);
-                        }
+        for (CellInfo cellInfo : results) {
+            if (mMccMncs.contains(getMccMnc(cellInfo))) {
+                if (cellInfo instanceof CellInfoNr) {
+                    CellInfoNr nrCellInfo = (CellInfoNr) cellInfo;
+                    int ssRsrp = ((CellSignalStrengthNr) nrCellInfo.getCellSignalStrength())
+                            .getSsRsrp();
+                    logDebug("cell info ssRsrp: " + ssRsrp);
+                    if (ssRsrp >= mSsRsrpEntryThreshold) {
+                        filteredResults.add(cellInfo);
                     }
-                    if (mIs4gScanEnabled && cellInfo instanceof CellInfoLte) {
-                        int rsrp = ((CellInfoLte) cellInfo).getCellSignalStrength().getRsrp();
-                        logDebug("cell info rsrp: " + rsrp);
-                        if (rsrp >= mRsrpEntryThreshold) {
-                            filteredResults.add(cellInfo);
-                        }
+                }
+                if (mIs4gScanEnabled && cellInfo instanceof CellInfoLte) {
+                    int rsrp = ((CellInfoLte) cellInfo).getCellSignalStrength().getRsrp();
+                    logDebug("cell info rsrp: " + rsrp);
+                    if (rsrp >= mRsrpEntryThreshold) {
+                        filteredResults.add(cellInfo);
                     }
                 }
             }
-        });
+        }
         if ((!filteredResults.isEmpty()) && (mNetworkAvailableCallBack != null)) {
             // Todo: change to aggregate results on success.
             mNetworkAvailableCallBack.onNetworkAvailability(filteredResults);
@@ -222,11 +210,8 @@ public class ONSNetworkScanCtlr {
             mNetworkAvailableCallBack.onError(error);
         }
 
-        // With this flag, ONSNetworkScanCtlr no longer has any protected state.
-        mFlaggedLock.runLockedWhenDisabled(() -> {
-            mIsScanActive = false;
-            mCurrentScan = null;
-        });
+        mIsScanActive = false;
+        mCurrentScan = null;
     }
 
     public ONSNetworkScanCtlr(Context c, TelephonyManager telephonyManager,
@@ -243,15 +228,8 @@ public class ONSNetworkScanCtlr {
     public void init(Context context, TelephonyManager telephonyManager,
             NetworkAvailableCallBack networkAvailableCallBack) {
         log("init called");
-        Looper looper;
-        if (!Flags.onsThreadConsolidation()) {
-            mThread = new HandlerThread(TAG);
-            mThread.start();
-            looper = mThread.getLooper();
-        } else {
-            looper = Looper.myLooper();
-        }
-        mHandler =  new Handler(looper) {
+        Looper looper = Looper.myLooper();
+        mHandler = new Handler(looper) {
             @Override
             public void handleMessage(Message msg) {
                 switch (msg.what) {
@@ -376,8 +354,7 @@ public class ONSNetworkScanCtlr {
         NetworkScanRequest networkScanRequest = new NetworkScanRequest(
             NetworkScanRequest.SCAN_TYPE_PERIODIC, ras, periodicity, MAX_SEARCH_TIME, false,
             NetworkScanRequest.MAX_INCREMENTAL_PERIODICITY_SEC, mccMncs);
-        // With this flag, ONSNetworkScanCtlr no longer has any protected state.
-        mFlaggedLock.runLockedWhenDisabled(() -> mMccMncs = mccMncs);
+        mMccMncs = mccMncs;
         return networkScanRequest;
     }
 
@@ -393,69 +370,60 @@ public class ONSNetworkScanCtlr {
     }
 
     private boolean startNetworkScan(NetworkScanRequest networkScanRequest) {
-        // With this flag, ONSNetworkScanCtlr no longer has any protected state.
-        return mFlaggedLock.runLockedWhenDisabled(() -> {
-            NetworkScan networkScan;
-            // if the request is same as existing one, then make sure to not proceed
-            if (mIsScanActive && mCurrentScanRequest.equals(networkScanRequest)) {
-                return true;
-            }
-
-            // Need to stop current scan if we already have one
-            stopNetworkScan();
-
-            // user lower threshold to enable modem stack
-            mRsrpEntryThreshold =
-                getIntCarrierConfig(
-                    CarrierConfigManager.KEY_OPPORTUNISTIC_NETWORK_EXIT_THRESHOLD_RSRP_INT);
-
-            mSsRsrpEntryThreshold = getIntCarrierConfig(
-                    CarrierConfigManager.OpportunisticNetwork.KEY_ENTRY_THRESHOLD_SS_RSRP_INT);
-
-            // start new scan
-            networkScan = mTelephonyManager.requestNetworkScan(networkScanRequest,
-                    mNetworkScanCallback);
-
-            mCurrentScan = networkScan;
-            mIsScanActive = true;
-            mCurrentScanRequest = networkScanRequest;
-
-            logDebug("startNetworkScan " + networkScanRequest);
+        NetworkScan networkScan;
+        // if the request is same as existing one, then make sure to not proceed
+        if (mIsScanActive && mCurrentScanRequest.equals(networkScanRequest)) {
             return true;
-        });
+        }
+
+        // Need to stop current scan if we already have one
+        stopNetworkScan();
+
+        // user lower threshold to enable modem stack
+        mRsrpEntryThreshold =
+            getIntCarrierConfig(
+                CarrierConfigManager.KEY_OPPORTUNISTIC_NETWORK_EXIT_THRESHOLD_RSRP_INT);
+
+        mSsRsrpEntryThreshold = getIntCarrierConfig(
+                CarrierConfigManager.OpportunisticNetwork.KEY_ENTRY_THRESHOLD_SS_RSRP_INT);
+
+        // start new scan
+        networkScan = mTelephonyManager.requestNetworkScan(networkScanRequest,
+                mNetworkScanCallback);
+
+        mCurrentScan = networkScan;
+        mIsScanActive = true;
+        mCurrentScanRequest = networkScanRequest;
+
+        logDebug("startNetworkScan " + networkScanRequest);
+        return true;
     }
 
     private void restartScan() {
-        // With this flag, ONSNetworkScanCtlr no longer has any protected state.
-        mFlaggedLock.runLockedWhenDisabled(() -> {
-            NetworkScan networkScan;
-            logDebug("restartScan");
-            if (mCurrentScanRequest != null) {
-                networkScan = mTelephonyManager.requestNetworkScan(mCurrentScanRequest,
-                        mNetworkScanCallback);
-                mIsScanActive = true;
-            }
-        });
+        NetworkScan networkScan;
+        logDebug("restartScan");
+        if (mCurrentScanRequest != null) {
+            networkScan = mTelephonyManager.requestNetworkScan(mCurrentScanRequest,
+                    mNetworkScanCallback);
+            mIsScanActive = true;
+        }
     }
 
     /**
      * Stop network scan
      */
     public void stopNetworkScan() {
-        // With this flag, ONSNetworkScanCtlr no longer has any protected state.
-        mFlaggedLock.runLockedWhenDisabled(() -> {
-            logDebug("stopNetworkScan");
-            if (mIsScanActive && mCurrentScan != null) {
-                try {
-                    mCurrentScan.stopScan();
-                } catch (IllegalArgumentException iae) {
-                    logDebug("Scan failed with exception " + iae);
-                }
-                mIsScanActive = false;
-                mCurrentScan = null;
-                mCurrentScanRequest = null;
+        logDebug("stopNetworkScan");
+        if (mIsScanActive && mCurrentScan != null) {
+            try {
+                mCurrentScan.stopScan();
+            } catch (IllegalArgumentException iae) {
+                logDebug("Scan failed with exception " + iae);
             }
-        });
+            mIsScanActive = false;
+            mCurrentScan = null;
+            mCurrentScanRequest = null;
+        }
     }
 
     private static void log(String msg) {

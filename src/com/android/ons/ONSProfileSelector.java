@@ -31,7 +31,6 @@ import android.os.HandlerThread;
 import android.os.Looper;
 import android.os.Message;
 import android.os.RemoteException;
-import android.os.SystemClock;
 import android.telephony.AvailableNetworkInfo;
 import android.telephony.CellInfo;
 import android.telephony.CellInfoLte;
@@ -61,7 +60,6 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
-import java.util.concurrent.locks.ReentrantLock;
 import java.util.stream.Collectors;
 
 /**
@@ -71,17 +69,11 @@ import java.util.stream.Collectors;
  * Thread safety: ONSProfileSelctor instantiates a handler using the ONS worker thread. State that
  * is accessed by external calls that cannot be posted to this handler are annotated with @GuardedBy
  * and protected in dedicated helpers.
- *
- * Note: Until com.android.internal.telephony.flags.ons_thread_consolidation is cleaned up, an older
- * threading model exists in parallel to the previously described model. In the older model,
- * ONSProfileSelector has its own HandlerThread to post work to. Locking and which thread work
- * should be run on is not consistent and should be altered with caution.
  */
 public class ONSProfileSelector {
     private static final String TAG = "ONSProfileSelector";
     private static final boolean DBG = true;
-    private final FlaggedLock mFlaggedLock =
-            new FlaggedLock(new ReentrantLock(), Flags.onsThreadConsolidation());
+    private final Object mLock = new Object();
 
     private static final int INVALID_SEQUENCE_ID = -1;
     private static final int START_SEQUENCE_ID = 1;
@@ -115,10 +107,10 @@ public class ONSProfileSelector {
 
     @VisibleForTesting
     protected SubscriptionManager mSubscriptionManager;
-    @GuardedBy("mFlaggedLock")
+    @GuardedBy("mLock")
     @VisibleForTesting
     protected List<SubscriptionInfo> mOppSubscriptionInfos;
-    @GuardedBy("mFlaggedLock")
+    @GuardedBy("mLock")
     @VisibleForTesting
     protected List<SubscriptionInfo> mStandaloneOppSubInfos;
     private ONSProfileSelectionCallback mProfileSelectionCallback;
@@ -160,8 +152,7 @@ public class ONSProfileSelector {
                     if (subId == SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
                         sendUpdateNetworksCallbackHelper(mNetworkScanCallback,
                                 TelephonyManager.UPDATE_AVAILABLE_NETWORKS_INVALID_ARGUMENTS);
-                        // With this flag, mNetworScanCallback no longer needs protected.
-                        mFlaggedLock.runLockedWhenDisabled(() -> mNetworkScanCallback = null);
+                        mNetworkScanCallback = null;
                         return;
                     }
 
@@ -181,36 +172,33 @@ public class ONSProfileSelector {
                         }
                     }
                     log("Network scan failed with error " + error);
-                    // With this flag mNetworkScanCallback no longer needs protected.
-                    mFlaggedLock.runLockedWhenDisabled(() -> {
-                        if (mIsEnabled && mAvailableNetworkInfos != null
-                                && !mAvailableNetworkInfos.isEmpty()) {
-                            handleNetworkScanResult(mAvailableNetworkInfos.getFirst().getSubId());
-                        } else {
-                            if (mNetworkScanCallback != null) {
-                                if (mIsEnabled) {
-                                    sendUpdateNetworksCallbackHelper(mNetworkScanCallback,
+                    if (mIsEnabled && mAvailableNetworkInfos != null
+                            && !mAvailableNetworkInfos.isEmpty()) {
+                        handleNetworkScanResult(mAvailableNetworkInfos.getFirst().getSubId());
+                    } else {
+                        if (mNetworkScanCallback != null) {
+                            if (mIsEnabled) {
+                                sendUpdateNetworksCallbackHelper(mNetworkScanCallback,
+                                        TelephonyManager
+                                                .UPDATE_AVAILABLE_NETWORKS_INVALID_ARGUMENTS);
+                            } else {
+                                if (Compatibility.isChangeEnabled(
+                                        OpportunisticNetworkService
+                                                .CALLBACK_ON_MORE_ERROR_CODE_CHANGE)) {
+                                    sendUpdateNetworksCallbackHelper(
+                                            mNetworkScanCallback,
                                             TelephonyManager
-                                                    .UPDATE_AVAILABLE_NETWORKS_INVALID_ARGUMENTS);
+                                                .UPDATE_AVAILABLE_NETWORKS_SERVICE_IS_DISABLED);
                                 } else {
-                                    if (Compatibility.isChangeEnabled(
-                                            OpportunisticNetworkService
-                                                    .CALLBACK_ON_MORE_ERROR_CODE_CHANGE)) {
-                                        sendUpdateNetworksCallbackHelper(
-                                                mNetworkScanCallback,
-                                                TelephonyManager
-                                                    .UPDATE_AVAILABLE_NETWORKS_SERVICE_IS_DISABLED);
-                                    } else {
-                                        sendUpdateNetworksCallbackHelper(
-                                                mNetworkScanCallback,
-                                                TelephonyManager
-                                                    .UPDATE_AVAILABLE_NETWORKS_UNKNOWN_FAILURE);
-                                    }
+                                    sendUpdateNetworksCallbackHelper(
+                                            mNetworkScanCallback,
+                                            TelephonyManager
+                                                .UPDATE_AVAILABLE_NETWORKS_UNKNOWN_FAILURE);
                                 }
-                                mNetworkScanCallback = null;
                             }
+                            mNetworkScanCallback = null;
                         }
-                    });
+                    }
                 }
 
                 private void handleNetworkScanResult(int subId) {
@@ -232,11 +220,8 @@ public class ONSProfileSelector {
                             }
                         }
                         mProfileSelectionCallback.onProfileSelectionDone();
-                        // With this flag, this state no longer needs protected.
-                        mFlaggedLock.runLockedWhenDisabled(() -> {
-                            mNetworkScanCallback = null;
-                            mAvailableNetworkInfos = null;
-                        });
+                        mNetworkScanCallback = null;
+                        mAvailableNetworkInfos = null;
                     } else {
                         logDebug("switch to sub:" + subId);
                         if (mNetworkScanCallback instanceof LoggingUpdateNetworksCallback) {
@@ -341,31 +326,32 @@ public class ONSProfileSelector {
     }
 
     private int getSubIdUsingAvailableNetworks(String mcc, String mnc, int priorityLevel) {
-        // With this flag, none of the affected state needs to be protected.
-        return mFlaggedLock.runLockedWhenDisabled(() -> {
-            String mccMnc = mcc + mnc;
-            if (mAvailableNetworkInfos != null) {
-                for (AvailableNetworkInfo availableNetworkInfo : mAvailableNetworkInfos) {
-                    if (availableNetworkInfo.getPriority() != priorityLevel) {
-                        continue;
-                    }
-                    for (String availableMccMnc : availableNetworkInfo.getMccMncs()) {
-                        if (TextUtils.equals(availableMccMnc, mccMnc)) {
-                            return availableNetworkInfo.getSubId();
-                        }
+        String mccMnc = mcc + mnc;
+        if (mAvailableNetworkInfos != null) {
+            for (AvailableNetworkInfo availableNetworkInfo : mAvailableNetworkInfos) {
+                if (availableNetworkInfo.getPriority() != priorityLevel) {
+                    continue;
+                }
+                for (String availableMccMnc : availableNetworkInfo.getMccMncs()) {
+                    if (TextUtils.equals(availableMccMnc, mccMnc)) {
+                        return availableNetworkInfo.getSubId();
                     }
                 }
             }
-            return SubscriptionManager.INVALID_SUBSCRIPTION_ID;
-        });
+        }
+        return SubscriptionManager.INVALID_SUBSCRIPTION_ID;
     }
 
     @Nullable private List<SubscriptionInfo> getStandaloneOppSubsInfos() {
-        return mFlaggedLock.runLockedWhenEnabled(() -> mStandaloneOppSubInfos);
+        synchronized (mLock) {
+            return mStandaloneOppSubInfos;
+        }
     }
 
     @Nullable private List<SubscriptionInfo> getOppSubscriptionInfos() {
-        return mFlaggedLock.runLockedWhenEnabled(() -> mOppSubscriptionInfos);
+        synchronized (mLock) {
+            return mOppSubscriptionInfos;
+        }
     }
 
     public SubscriptionInfo getOpportunisticSubInfo(int subId) {
@@ -525,8 +511,7 @@ public class ONSProfileSelector {
     }
 
     private void updateToken() {
-        // With this flag, mSequenceId does not need to be protected.
-        mFlaggedLock.runLockedWhenDisabled(() -> mSequenceId++);
+        mSequenceId++;
     }
 
     private List<AvailableNetworkInfo> getFilteredAvailableNetworks(
@@ -788,18 +773,15 @@ public class ONSProfileSelector {
     }
 
     private void stopProfileScanningProcedure() {
-        // With this flag, none of this state needs protected.
-        mFlaggedLock.runLockedWhenDisabled(() -> {
-            if (mNetworkScanCallback != null) {
-                sendUpdateNetworksCallbackHelper(mNetworkScanCallback,
-                        TelephonyManager.UPDATE_AVAILABLE_NETWORKS_ABORTED);
-                mNetworkScanCallback = null;
-            }
-            mNetworkScanCtlr.stopNetworkScan();
+        if (mNetworkScanCallback != null) {
+            sendUpdateNetworksCallbackHelper(mNetworkScanCallback,
+                    TelephonyManager.UPDATE_AVAILABLE_NETWORKS_ABORTED);
+            mNetworkScanCallback = null;
+        }
+        mNetworkScanCtlr.stopNetworkScan();
 
-            mAvailableNetworkInfos = null;
-            mIsEnabled = false;
-        });
+        mAvailableNetworkInfos = null;
+        mIsEnabled = false;
     }
 
     /**
@@ -940,7 +922,7 @@ public class ONSProfileSelector {
 
     @VisibleForTesting
     protected void updateOpportunisticSubscriptions() {
-        mFlaggedLock.runLocked(() ->  {
+        synchronized (mLock) {
             mOppSubscriptionInfos = mSubscriptionManager
                     .getOpportunisticSubscriptions().stream()
                     .filter(subInfo -> !subInfo.isGroupDisabled())
@@ -950,7 +932,7 @@ public class ONSProfileSelector {
                         .filter(subInfo -> subInfo.getGroupUuid() == null)
                         .collect(Collectors.toList());
             }
-        });
+        }
     }
 
     private void enableModemStackForNonOpportunisticSlots() {
@@ -988,43 +970,31 @@ public class ONSProfileSelector {
                 mNetworkAvailableCallBack);
         mEuiccManager = c.getSystemService(EuiccManager.class);
         updateOpportunisticSubscriptions();
-        Looper looper;
-        if (!Flags.onsThreadConsolidation()) {
-            mThread = new HandlerThread(TAG);
-            mThread.start();
-            looper = mThread.getLooper();
-        } else {
-            looper = Looper.myLooper();
-        }
+        Looper looper = Looper.myLooper();
         mHandler = new Handler(looper) {
             @Override
             public void handleMessage(Message msg) {
-                // All protected state is protected via helper methods
-                // so it is no longer necessary to acquire mLock here.
-                mFlaggedLock.runLockedWhenDisabled(() -> {
-                    switch (msg.what) {
-                        case MSG_PROFILE_UPDATE:
-                            updateOpportunisticSubscriptions();
-                            enableModemStackForNonOpportunisticSlots();
-                            break;
-                        case MSG_START_PROFILE_SELECTION:
-                            logDebug("Msg received for profile update");
-                            checkProfileUpdate((Object[]) msg.obj);
-                            break;
-                        case MSG_STOP_PROFILE_SELECTION:
-                            logDebug("Msg received to stop profile selection");
-                            stopProfileSelectionProcess(
-                                    (IUpdateAvailableNetworksCallback) msg.obj);
-                            break;
-                        case MSG_SUB_SWITCH_COMPLETE:
-                            logDebug("Msg received for sub switch");
-                            onSubSwitchComplete((int) msg.obj);
-                            break;
-                        default:
-                            log("invalid message");
-                            break;
-                    }
-                });
+                switch (msg.what) {
+                    case MSG_PROFILE_UPDATE:
+                        updateOpportunisticSubscriptions();
+                        enableModemStackForNonOpportunisticSlots();
+                        break;
+                    case MSG_START_PROFILE_SELECTION:
+                        logDebug("Msg received for profile update");
+                        checkProfileUpdate((Object[]) msg.obj);
+                        break;
+                    case MSG_STOP_PROFILE_SELECTION:
+                        logDebug("Msg received to stop profile selection");
+                        stopProfileSelectionProcess((IUpdateAvailableNetworksCallback) msg.obj);
+                        break;
+                    case MSG_SUB_SWITCH_COMPLETE:
+                        logDebug("Msg received for sub switch");
+                        onSubSwitchComplete((int) msg.obj);
+                        break;
+                    default:
+                        log("invalid message");
+                        break;
+                }
             }
         };
         // register for profile update events
