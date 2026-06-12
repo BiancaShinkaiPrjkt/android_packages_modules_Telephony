@@ -442,7 +442,7 @@ package android.telecom {
     method @FlaggedApi("android.telecom.flags.call_connected_indicator_preference") @RequiresPermission(android.Manifest.permission.READ_PRIVILEGED_PHONE_STATE) public int getCallConnectedIndicatorPreference();
     method @RequiresPermission(anyOf={android.Manifest.permission.READ_PRIVILEGED_PHONE_STATE, android.Manifest.permission.READ_PHONE_STATE}, conditional=true) public int getCallState();
     method public android.telecom.PhoneAccountHandle getConnectionManager();
-    method @Deprecated @FlaggedApi("android.telecom.flags.move_get_tty_mode_to_telephony_manager") @RequiresPermission(android.Manifest.permission.READ_PRIVILEGED_PHONE_STATE) public int getCurrentTtyMode();
+    method @Deprecated @RequiresPermission(android.Manifest.permission.READ_PRIVILEGED_PHONE_STATE) public int getCurrentTtyMode();
     method @Nullable @RequiresPermission(android.Manifest.permission.READ_PRIVILEGED_PHONE_STATE) public String getDefaultDialerPackage(@NonNull android.os.UserHandle);
     method @Deprecated public android.content.ComponentName getDefaultPhoneApp();
     method @FlaggedApi("android.telecom.flags.local_voicemail") @NonNull @RequiresPermission(android.Manifest.permission.READ_PRIVILEGED_PHONE_STATE) public java.time.Duration getLocalVoicemailTimeout(@NonNull android.telecom.PhoneAccountHandle);
@@ -477,10 +477,10 @@ package android.telecom {
     field public static final String EXTRA_TTY_PREFERRED_MODE = "android.telecom.extra.TTY_PREFERRED_MODE";
     field public static final String EXTRA_UNKNOWN_CALL_HANDLE = "android.telecom.extra.UNKNOWN_CALL_HANDLE";
     field @FlaggedApi("android.telecom.flags.telecom_mainline_api") public static final String PERMISSION_TELECOM_UI_ACCESS = "com.android.telephonycore.permission.TELECOM_UI_ACCESS";
-    field @Deprecated @FlaggedApi("android.telecom.flags.move_get_tty_mode_to_telephony_manager") public static final int TTY_MODE_FULL = 1; // 0x1
-    field @Deprecated @FlaggedApi("android.telecom.flags.move_get_tty_mode_to_telephony_manager") public static final int TTY_MODE_HCO = 2; // 0x2
-    field @Deprecated @FlaggedApi("android.telecom.flags.move_get_tty_mode_to_telephony_manager") public static final int TTY_MODE_OFF = 0; // 0x0
-    field @Deprecated @FlaggedApi("android.telecom.flags.move_get_tty_mode_to_telephony_manager") public static final int TTY_MODE_VCO = 3; // 0x3
+    field @Deprecated public static final int TTY_MODE_FULL = 1; // 0x1
+    field @Deprecated public static final int TTY_MODE_HCO = 2; // 0x2
+    field @Deprecated public static final int TTY_MODE_OFF = 0; // 0x0
+    field @Deprecated public static final int TTY_MODE_VCO = 3; // 0x3
   }
 
 }

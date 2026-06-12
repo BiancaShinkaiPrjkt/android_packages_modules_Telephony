@@ -31,4 +31,5 @@
     <object type="module_controller" class="com.android.tradefed.testtype.suite.module.MainlineTestModuleController">
         <option name="mainline-module-package-name" value="com.google.android.telephonycore" />
     </object>
+    <object type="module_controller" class="com.android.tradefed.testtype.suite.module.Sdk37ModuleController" />
 </configuration>

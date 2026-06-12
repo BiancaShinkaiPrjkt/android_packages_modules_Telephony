@@ -23,13 +23,12 @@ android_test {
         "CtsTelecomCujTestLib",
     ],
     sdk_version: "test_current",
-    min_sdk_version: "23",
-    // Tag this module as a cts test artifact
+    min_sdk_version: "37",
+    // Tag this module ss a cts test artifact
     test_suites: [
         "cts",
         "general-tests",
-        "mcts-telecom",
-        "mts-telecom",
+        "mcts-telephonycore",
         "mts-telephonycore",
     ],
     data: [

@@ -35,8 +35,7 @@ android_test {
     test_suites: [
         "cts",
         "general-tests",
-        "mcts-telecom",
-        "mts-telecom",
+        "mcts-telephonycore",
         "mts-telephonycore",
     ],
     manifest: ":cts-telecom2-test-manifest",
