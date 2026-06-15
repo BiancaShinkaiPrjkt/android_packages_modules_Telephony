@@ -242,3 +242,14 @@ flag {
       purpose: PURPOSE_BUGFIX
   }
 }
+
+# OWNER=pmadapurmath TARGET=26Q4
+flag {
+    name: "exit_pending_route_race"
+    namespace: "telecom"
+    description: "Ensure we re-check if there are pending messages before exiting the pending route"
+    bug: "522671483"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
