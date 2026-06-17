@@ -254,6 +254,17 @@ flag {
     }
 }
 
+# OWNER=pmadapurmath TARGET=26Q4
+flag {
+    name: "dialing_call_error_dialog"
+    namespace: "telecom"
+    description: "Shows an error dialog when attempting to hold a dialing call in order to process a new call"
+    bug: "512225494"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
 # OWNER=wyte TARGET=26Q4
 flag {
     name: "call_forwarding_confirmation_dialog"
