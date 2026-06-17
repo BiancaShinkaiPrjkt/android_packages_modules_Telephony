@@ -253,3 +253,14 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+# OWNER=wyte TARGET=26Q4
+flag {
+    name: "call_forwarding_confirmation_dialog"
+    namespace: "telecom"
+    description: "Show a warning dialog when a user tries to dial a call forwarding USSD code"
+    bug: "519779211"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
