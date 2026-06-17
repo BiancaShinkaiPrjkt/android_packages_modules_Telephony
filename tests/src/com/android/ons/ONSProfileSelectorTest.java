@@ -724,6 +724,128 @@ public class ONSProfileSelectorTest extends ONSBaseTest {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_ENABLE_ONS_TELEMETRY)
+    public void testMapUpdateNetworksResult() {
+        assertEquals(OnsMetricsStats.UPDATE_NET_SUCCESS,
+                ONSProfileSelector.mapUpdateNetworksResult(
+                        TelephonyManager.UPDATE_AVAILABLE_NETWORKS_SUCCESS));
+
+        assertEquals(OnsMetricsStats.UPDATE_NET_UNKNOWN_FAILURE,
+                ONSProfileSelector.mapUpdateNetworksResult(
+                        TelephonyManager.UPDATE_AVAILABLE_NETWORKS_UNKNOWN_FAILURE));
+
+        assertEquals(OnsMetricsStats.UPDATE_NET_INVALID_ARGUMENTS,
+                ONSProfileSelector.mapUpdateNetworksResult(
+                        TelephonyManager.UPDATE_AVAILABLE_NETWORKS_INVALID_ARGUMENTS));
+
+        assertEquals(OnsMetricsStats.UPDATE_NET_NO_OPPORTUNISTIC_SUB_AVAILABLE,
+                ONSProfileSelector.mapUpdateNetworksResult(
+                        TelephonyManager.UPDATE_AVAILABLE_NETWORKS_NO_OPPORTUNISTIC_SUB_AVAILABLE));
+
+        assertEquals(OnsMetricsStats.UPDATE_NET_DISABLE_MODEM_FAIL,
+                ONSProfileSelector.mapUpdateNetworksResult(
+                        TelephonyManager.UPDATE_AVAILABLE_NETWORKS_DISABLE_MODEM_FAIL));
+
+        assertEquals(OnsMetricsStats.UPDATE_NET_ENABLE_MODEM_FAIL,
+                ONSProfileSelector.mapUpdateNetworksResult(
+                        TelephonyManager.UPDATE_AVAILABLE_NETWORKS_ENABLE_MODEM_FAIL));
+
+        assertEquals(OnsMetricsStats.UPDATE_NET_MULTIPLE_NETWORKS_NOT_SUPPORTED,
+                ONSProfileSelector.mapUpdateNetworksResult(
+                        TelephonyManager
+                                .UPDATE_AVAILABLE_NETWORKS_MULTIPLE_NETWORKS_NOT_SUPPORTED));
+
+        assertEquals(OnsMetricsStats.UPDATE_NET_NO_CARRIER_PRIVILEGE,
+                ONSProfileSelector.mapUpdateNetworksResult(
+                        TelephonyManager.UPDATE_AVAILABLE_NETWORKS_NO_CARRIER_PRIVILEGE));
+
+        assertEquals(OnsMetricsStats.UPDATE_NET_ABORTED,
+                ONSProfileSelector.mapUpdateNetworksResult(
+                        TelephonyManager.UPDATE_AVAILABLE_NETWORKS_ABORTED));
+
+        assertEquals(OnsMetricsStats.UPDATE_NET_SIM_PORT_NOT_AVAILABLE,
+                ONSProfileSelector.mapUpdateNetworksResult(
+                        TelephonyManager.UPDATE_AVAILABLE_NETWORKS_SIM_PORT_NOT_AVAILABLE));
+
+        assertEquals(OnsMetricsStats.UPDATE_NET_SERVICE_IS_DISABLED,
+                ONSProfileSelector.mapUpdateNetworksResult(
+                        TelephonyManager.UPDATE_AVAILABLE_NETWORKS_SERVICE_IS_DISABLED));
+
+        assertEquals(OnsMetricsStats.UPDATE_NET_UNKNOWN,
+                ONSProfileSelector.mapUpdateNetworksResult(-1));
+        assertEquals(OnsMetricsStats.UPDATE_NET_UNKNOWN,
+                ONSProfileSelector.mapUpdateNetworksResult(999));
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_ONS_TELEMETRY)
+    public void testLoggingUpdateNetworksCallback() throws Exception {
+        initONSProfileSelector();
+        ONSProfileSelector.LoggingUpdateNetworksCallback cb =
+                mONSProfileSelector.new LoggingUpdateNetworksCallback(
+                        mUpdateAvailableNetworksCallback, OnsMetricsStats.CALLER_SYSTEM, 1);
+        assertEquals(mUpdateAvailableNetworksCallback.asBinder(), cb.asBinder());
+        cb.onComplete(TelephonyManager.UPDATE_AVAILABLE_NETWORKS_SUCCESS);
+        assertEquals(TelephonyManager.UPDATE_AVAILABLE_NETWORKS_SUCCESS, mResult);
+    }
+
+    @Test
+    public void testLoggingUpdateNetworksCallback_telemetryStateUpdates() throws Exception {
+        initONSProfileSelector();
+        ONSProfileSelector.LoggingUpdateNetworksCallback cb =
+                mONSProfileSelector.new LoggingUpdateNetworksCallback(
+                        mUpdateAvailableNetworksCallback, OnsMetricsStats.CALLER_SYSTEM, 1);
+        Field field = ONSProfileSelector.class.getDeclaredField("mNetworkScanCallback");
+        field.setAccessible(true);
+        field.set(mONSProfileSelector, cb);
+
+        // Simulate scan start
+        cb.mTelemetryScanStartTime = android.os.SystemClock.elapsedRealtime() - 100;
+
+        // Simulate network availability with NO match
+        mONSProfileSelector.mNetworkAvailableCallBackCpy.onNetworkAvailability(
+                new ArrayList<>(List.of(createCellInfoLte(310, 210))));
+
+        assertTrue(cb.mTelemetryScanLatency > 0);
+        assertEquals(1, cb.mTelemetryCellsScanned);
+        assertEquals(0, cb.mTelemetryCellsMatched);
+
+        // Simulate network availability with match
+        Field availableNetworksField = ONSProfileSelector.class
+                .getDeclaredField("mAvailableNetworkInfos");
+        availableNetworksField.setAccessible(true);
+        ArrayList<AvailableNetworkInfo> availableNetworkInfos =
+                new ArrayList<>(List.of(
+                        new AvailableNetworkInfo(5, PRIORITY_HIGH, List.of("310210"), List.of())));
+        availableNetworksField.set(mONSProfileSelector, availableNetworkInfos);
+
+        doReturn(true).when(mSubscriptionManager).isActiveSubId(5);
+        doReturn(new SubscriptionInfo.Builder().setId(5).setSimSlotIndex(1).build())
+            .when(mSubscriptionManager).getActiveSubscriptionInfo(5);
+        doReturn(true).when(mSubscriptionBoundTelephonyManager)
+                .enableModemForSlot(anyInt(), anyBoolean());
+
+        cb.mTelemetryScanLatency = 0; // reset
+        cb.mTelemetryScanStartTime = android.os.SystemClock.elapsedRealtime() - 100;
+        field.set(mONSProfileSelector, cb);
+        mONSProfileSelector.mNetworkAvailableCallBackCpy.onNetworkAvailability(
+                new ArrayList<>(List.of(createCellInfoLte(310, 210))));
+
+        assertTrue(cb.mTelemetryScanLatency > 0);
+        assertEquals(1, cb.mTelemetryCellsScanned);
+        assertEquals(1, cb.mTelemetryCellsMatched);
+
+        // Simulate error
+        cb.mTelemetryScanLatency = 0; // reset
+        cb.mTelemetryScanStartTime = android.os.SystemClock.elapsedRealtime() - 100;
+        field.set(mONSProfileSelector, cb);
+        mONSProfileSelector.mNetworkAvailableCallBackCpy.onError(
+                TelephonyManager.UPDATE_AVAILABLE_NETWORKS_UNKNOWN_FAILURE);
+
+        assertTrue(cb.mTelemetryScanLatency > 0);
+    }
+
+    @Test
     public void testStopProfileSelectionWithPreferredDataOnSame() {
         SubscriptionInfo subscriptionInfo =
                 new SubscriptionInfo.Builder()
@@ -966,10 +1088,6 @@ public class ONSProfileSelectorTest extends ONSBaseTest {
         assertEquals(1, portIdx);
     }
 
-    /**
-     * 1 - Primary inactive subscription and
-     * 1 - Inactive opportunistic subscription
-     */
     @Test
     public void testAvailablePortWhenOnlyInactiveSubscriptions() {
         SubscriptionInfo oppSubInfo1 =
@@ -1069,5 +1187,216 @@ public class ONSProfileSelectorTest extends ONSBaseTest {
 
         assertEquals(TelephonyManager.UPDATE_AVAILABLE_NETWORKS_SUCCESS, mResult);
         verify(mONSNetworkScanCtlr).startFastNetworkScan(eq(availableNetworkInfos));
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_ONS_TELEMETRY)
+    public void testStartProfileSelection_telemetryWrapperSetup() throws Exception {
+        int subId = 5;
+
+        Context mockContext = org.mockito.Mockito.mock(Context.class);
+        doReturn(Context.TELEPHONY_SUBSCRIPTION_SERVICE).when(mockContext)
+                .getSystemServiceName(SubscriptionManager.class);
+        doReturn(Context.TELEPHONY_SERVICE).when(mockContext)
+                .getSystemServiceName(TelephonyManager.class);
+        doReturn(Context.EUICC_SERVICE).when(mockContext)
+                .getSystemServiceName(EuiccManager.class);
+        doReturn(mSubscriptionManager).when(mockContext)
+                .getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE);
+        doReturn(mMockTelephonyManager).when(mockContext)
+                .getSystemService(Context.TELEPHONY_SERVICE);
+        doReturn(mMockEuiccManager).when(mockContext)
+                .getSystemService(Context.EUICC_SERVICE);
+        doReturn(mSubscriptionBoundTelephonyManager).when(mMockTelephonyManager)
+                .createForSubscriptionId(anyInt());
+
+        initONSProfileSelector(mockContext);
+
+        SubscriptionInfo subscriptionInfo =
+                new SubscriptionInfo.Builder()
+                        .setId(subId)
+                        .setSimSlotIndex(1)
+                        .setMcc("310")
+                        .setMnc("210")
+                        .setEmbedded(true)
+                        .setOpportunistic(true)
+                        .setCarrierId(1)
+                        .setPortIndex(0)
+                        .build();
+        addActiveSubscriptions(List.of(subscriptionInfo));
+        addOppSubscriptions(List.of(subscriptionInfo));
+        addUiccCardInfo(List.of(new UiccPortInfo("1", 0, 0, false)));
+        doReturn(false).when(mMockEuiccManager).isSimPortAvailable(0);
+
+        ArrayList<AvailableNetworkInfo> availableNetworks = new ArrayList<>();
+        availableNetworks.add(new AvailableNetworkInfo(subId, 1,
+                new ArrayList<>(List.of("310210")), new ArrayList<>()));
+
+        doAnswer(mStartFastNetworkScanReceived)
+                .when(mONSNetworkScanCtlr)
+                .startFastNetworkScan(any());
+
+        doReturn(android.content.pm.PackageManager.PERMISSION_GRANTED).when(mockContext)
+                .checkCallingOrSelfPermission(android.Manifest.permission.MODIFY_PHONE_STATE);
+
+        runUntilReady(
+                () -> {
+                    mONSProfileSelector.mEuiccManager = mMockEuiccManager;
+                    mONSProfileSelector.updateOppSubs();
+                    mONSProfileSelector.startProfileSelection(availableNetworks,
+                            new IUpdateAvailableNetworksCallback.Stub() {
+                                @Override public void onComplete(int result) {}
+                            });
+                });
+
+        java.lang.reflect.Field callbackField = ONSProfileSelector.class
+                .getDeclaredField("mNetworkScanCallback");
+        callbackField.setAccessible(true);
+        ONSProfileSelector.LoggingUpdateNetworksCallback cbSystem =
+                (ONSProfileSelector.LoggingUpdateNetworksCallback) callbackField
+                        .get(mONSProfileSelector);
+        java.lang.reflect.Field callerTypeField = ONSProfileSelector
+                .LoggingUpdateNetworksCallback.class
+                .getDeclaredField("mCallerType");
+        callerTypeField.setAccessible(true);
+        assertEquals(OnsMetricsStats.CALLER_SYSTEM, callerTypeField.get(cbSystem));
+        java.lang.reflect.Field carrierIdField = ONSProfileSelector
+                .LoggingUpdateNetworksCallback.class
+                .getDeclaredField("mCarrierId");
+        carrierIdField.setAccessible(true);
+        assertEquals(1, carrierIdField.get(cbSystem));
+
+        doReturn(android.content.pm.PackageManager.PERMISSION_DENIED).when(mockContext)
+                .checkCallingOrSelfPermission(android.Manifest.permission.MODIFY_PHONE_STATE);
+
+        ArrayList<AvailableNetworkInfo> availableNetworks2 = new ArrayList<>();
+        availableNetworks2.add(new AvailableNetworkInfo(subId, 2,
+                new ArrayList<>(List.of("310210")), new ArrayList<>()));
+
+        runUntilReady(
+                () -> {
+                    mONSProfileSelector.startProfileSelection(availableNetworks2,
+                            new IUpdateAvailableNetworksCallback.Stub() {
+                                @Override public void onComplete(int result) {}
+                            });
+                });
+
+        ONSProfileSelector.LoggingUpdateNetworksCallback cbCarrier =
+                (ONSProfileSelector.LoggingUpdateNetworksCallback) callbackField
+                        .get(mONSProfileSelector);
+        assertEquals(OnsMetricsStats.CALLER_CARRIER_APP, callerTypeField.get(cbCarrier));
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_ONS_TELEMETRY)
+    public void testStartProfileSelection_telemetrySwitchInitialization() throws Exception {
+        int subId = 5;
+        initONSProfileSelector();
+
+        doReturn(false).when(mSubscriptionManager).isActiveSubId(subId);
+
+        ArrayList<AvailableNetworkInfo> availableNetworks = new ArrayList<>();
+        availableNetworks.add(new AvailableNetworkInfo(subId, 1,
+                new ArrayList<>(List.of("310210")), new ArrayList<>()));
+        java.lang.reflect.Field networksField = ONSProfileSelector.class
+                .getDeclaredField("mAvailableNetworkInfos");
+        networksField.setAccessible(true);
+        networksField.set(mONSProfileSelector, availableNetworks);
+
+        ONSProfileSelector.LoggingUpdateNetworksCallback cb =
+                mONSProfileSelector.new LoggingUpdateNetworksCallback(
+                        new IUpdateAvailableNetworksCallback.Stub() {
+                            @Override public void onComplete(int result) {}
+                        }, OnsMetricsStats.CALLER_SYSTEM, -1);
+
+        java.lang.reflect.Field field = ONSProfileSelector.class
+                .getDeclaredField("mNetworkScanCallback");
+        field.setAccessible(true);
+        field.set(mONSProfileSelector, cb);
+
+        mONSProfileSelector.mNetworkAvailableCallBackCpy.onNetworkAvailability(
+                new ArrayList<>(List.of(createCellInfoLte(310, 210))));
+
+        assertTrue(cb.mTelemetrySwitchOccurred);
+        assertTrue(cb.mTelemetrySwitchStartTime > 0);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_ONS_TELEMETRY)
+    public void testStartProfileSelection_telemetrySwitchInitialization_noScan() throws Exception {
+        int subId = 5;
+
+        initONSProfileSelector();
+
+        SubscriptionInfo subscriptionInfo = new SubscriptionInfo.Builder().setId(subId)
+                .setSimSlotIndex(1).setMcc("310").setMnc("210").setEmbedded(true)
+                .setOpportunistic(true).setCarrierId(1).setPortIndex(0).build();
+        addActiveSubscriptions(List.of(subscriptionInfo));
+        addOppSubscriptions(List.of(subscriptionInfo));
+        addUiccCardInfo(List.of(new UiccPortInfo("1", 0, 0, false)));
+
+        doReturn(false).when(mSubscriptionManager).isActiveSubId(subId);
+        doReturn(List.of(subscriptionInfo)).when(mSubscriptionManager)
+                .getAvailableSubscriptionInfoList();
+        doReturn(mMockEuiccManager).when(mMockEuiccManager).createForCardId(anyInt());
+        doAnswer(invocation -> {
+            setReady(true);
+            return null;
+        }).when(mMockEuiccManager).switchToSubscription(anyInt(), anyInt(), any());
+
+        ArrayList<AvailableNetworkInfo> availableNetworks = new ArrayList<>();
+        availableNetworks.add(
+                new AvailableNetworkInfo(subId, 1, new ArrayList<>(), new ArrayList<>()));
+
+        runUntilReady(() -> {
+            mONSProfileSelector.mEuiccManager = mMockEuiccManager;
+            mONSProfileSelector.updateOppSubs();
+            mONSProfileSelector.startProfileSelection(availableNetworks,
+                    new IUpdateAvailableNetworksCallback.Stub() {
+                        @Override public void onComplete(int result) {}
+                    });
+        });
+
+        java.lang.reflect.Field callbackField = ONSProfileSelector.class
+                .getDeclaredField("mNetworkScanCallback");
+        callbackField.setAccessible(true);
+        ONSProfileSelector.LoggingUpdateNetworksCallback cb =
+                (ONSProfileSelector.LoggingUpdateNetworksCallback) callbackField
+                        .get(mONSProfileSelector);
+
+        assertTrue(cb.mTelemetrySwitchOccurred);
+        assertTrue(cb.mTelemetrySwitchStartTime > 0);
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_ONS_TELEMETRY)
+    public void testSubSwitchComplete_computesTelemetryLatency() throws Exception {
+        initONSProfileSelector();
+        ONSProfileSelector.LoggingUpdateNetworksCallback cb =
+                mONSProfileSelector.new LoggingUpdateNetworksCallback(
+                        new IUpdateAvailableNetworksCallback.Stub() {
+                            @Override public void onComplete(int result) {}
+                        }, OnsMetricsStats.CALLER_SYSTEM, -1);
+
+        cb.mTelemetrySwitchStartTime = android.os.SystemClock.elapsedRealtime() - 100;
+
+        java.lang.reflect.Field field = ONSProfileSelector.class
+                .getDeclaredField("mNetworkScanCallback");
+        field.setAccessible(true);
+        field.set(mONSProfileSelector, cb);
+
+        java.lang.reflect.Field subIdField = ONSProfileSelector.class.getDeclaredField("mSubId");
+        subIdField.setAccessible(true);
+        subIdField.set(mONSProfileSelector, 5);
+
+        android.content.Intent intent = new android.content.Intent();
+        intent.putExtra("sequenceId", 1);
+        intent.putExtra("subId", 5);
+
+        runUntilReady(() -> {
+            mONSProfileSelector.onSubSwitchComplete(intent);
+        });
+
+        assertTrue(cb.mTelemetrySwitchLatency >= 100);
     }
 }

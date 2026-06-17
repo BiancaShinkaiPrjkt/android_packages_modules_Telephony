@@ -53,6 +53,46 @@ public class OnsMetricsStats {
     public static final int DIRECTION_CLEAR_PREFERRED =
             ONS_PREFERRED_SUB_SWITCH__DIRECTION__DIRECTION_CLEAR_PREFERRED;
 
+    // Constants matching atoms.proto enums for OnsUpdateAvailableNetworksComplete
+    public static final int UPDATE_NET_UNKNOWN =
+            ONS_UPDATE_AVAILABLE_NETWORKS_COMPLETE__RESULT_CODE__UPDATE_NET_UNKNOWN;
+    public static final int UPDATE_NET_SUCCESS =
+            ONS_UPDATE_AVAILABLE_NETWORKS_COMPLETE__RESULT_CODE__UPDATE_NET_SUCCESS;
+    public static final int UPDATE_NET_UNKNOWN_FAILURE =
+            ONS_UPDATE_AVAILABLE_NETWORKS_COMPLETE__RESULT_CODE__UPDATE_NET_UNKNOWN_FAILURE;
+    public static final int UPDATE_NET_INVALID_ARGUMENTS =
+            ONS_UPDATE_AVAILABLE_NETWORKS_COMPLETE__RESULT_CODE__UPDATE_NET_INVALID_ARGUMENTS;
+    public static final int UPDATE_NET_NO_OPPORTUNISTIC_SUB_AVAILABLE =
+    ONS_UPDATE_AVAILABLE_NETWORKS_COMPLETE__RESULT_CODE__UPDATE_NET_NO_OPPORTUNISTIC_SUB_AVAILABLE;
+    public static final int UPDATE_NET_ENABLE_MODEM_FAIL =
+            ONS_UPDATE_AVAILABLE_NETWORKS_COMPLETE__RESULT_CODE__UPDATE_NET_ENABLE_MODEM_FAIL;
+    public static final int UPDATE_NET_DISABLE_MODEM_FAIL =
+            ONS_UPDATE_AVAILABLE_NETWORKS_COMPLETE__RESULT_CODE__UPDATE_NET_DISABLE_MODEM_FAIL;
+    public static final int UPDATE_NET_ABORTED =
+            ONS_UPDATE_AVAILABLE_NETWORKS_COMPLETE__RESULT_CODE__UPDATE_NET_ABORTED;
+    public static final int UPDATE_NET_NO_CARRIER_PRIVILEGE =
+            ONS_UPDATE_AVAILABLE_NETWORKS_COMPLETE__RESULT_CODE__UPDATE_NET_NO_CARRIER_PRIVILEGE;
+    public static final int UPDATE_NET_SERVICE_IS_DISABLED =
+            ONS_UPDATE_AVAILABLE_NETWORKS_COMPLETE__RESULT_CODE__UPDATE_NET_SERVICE_IS_DISABLED;
+    public static final int UPDATE_NET_MULTIPLE_NETWORKS_NOT_SUPPORTED =
+    ONS_UPDATE_AVAILABLE_NETWORKS_COMPLETE__RESULT_CODE__UPDATE_NET_MULTIPLE_NETWORKS_NOT_SUPPORTED;
+    public static final int UPDATE_NET_SIM_PORT_NOT_AVAILABLE =
+            ONS_UPDATE_AVAILABLE_NETWORKS_COMPLETE__RESULT_CODE__UPDATE_NET_SIM_PORT_NOT_AVAILABLE;
+    public static final int UPDATE_NET_TIMEOUT =
+            ONS_UPDATE_AVAILABLE_NETWORKS_COMPLETE__RESULT_CODE__UPDATE_NET_TIMEOUT;
+
+    // Constants matching atoms.proto enums for BandScanned
+    public static final int BAND_UNKNOWN =
+            ONS_UPDATE_AVAILABLE_NETWORKS_COMPLETE__BAND_SCANNED__BAND_UNKNOWN;
+    public static final int BAND_LTE_BAND48 =
+            ONS_UPDATE_AVAILABLE_NETWORKS_COMPLETE__BAND_SCANNED__BAND_LTE_BAND48;
+    public static final int BAND_NR_BAND71 =
+            ONS_UPDATE_AVAILABLE_NETWORKS_COMPLETE__BAND_SCANNED__BAND_NR_BAND71;
+    public static final int BAND_BOTH =
+            ONS_UPDATE_AVAILABLE_NETWORKS_COMPLETE__BAND_SCANNED__BAND_BOTH;
+    public static final int BAND_OTHER =
+            ONS_UPDATE_AVAILABLE_NETWORKS_COMPLETE__BAND_SCANNED__BAND_OTHER;
+
     /**
      * Logs OnsPreferredSubSwitch atom.
      */
@@ -73,5 +113,35 @@ public class OnsMetricsStats {
                 carrierId,
                 latencyMillis,
                 validationLatencyMillis);
+    }
+
+    /**
+     * Logs OnsUpdateAvailableNetworksComplete atom.
+     */
+    public static void logUpdateAvailableNetworks(
+            int resultCode,
+            int callerType,
+            long latencyMillis,
+            int carrierId,
+            boolean scanOccurred,
+            long scanLatencyMillis,
+            int bandScanned,
+            int cellsScanned,
+            int cellsMatched,
+            long switchLatencyMillis,
+            boolean switchOccurred) {
+        write(
+                ONS_UPDATE_AVAILABLE_NETWORKS_COMPLETE,
+                resultCode,
+                callerType,
+                latencyMillis,
+                carrierId,
+                scanOccurred,
+                scanLatencyMillis,
+                bandScanned,
+                cellsScanned,
+                cellsMatched,
+                switchLatencyMillis,
+                switchOccurred);
     }
 }
