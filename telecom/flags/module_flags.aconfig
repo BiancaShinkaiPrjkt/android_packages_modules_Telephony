@@ -133,4 +133,16 @@ flag {
   }
 }
 
+# OWNER=grantmenke TARGET=26Q2
+flag {
+  name: "unwanted_call_indication"
+  is_exported: true
+  namespace: "telecom"
+  description: "Support for network-initiated SIP cause 607 (Unwanted) call indication."
+  bug: "419525926"
+  metadata {
+      purpose: PURPOSE_FEATURE
+  }
+}
+
 
