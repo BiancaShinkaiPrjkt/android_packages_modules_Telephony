@@ -86,8 +86,6 @@ public class OpportunisticNetworkService extends Service {
     private TelephonyManager mTelephonyManager;
     @VisibleForTesting protected PackageManager mPackageManager;
     @VisibleForTesting protected SubscriptionManager mSubscriptionManager;
-    @VisibleForTesting protected ONSProfileActivator mONSProfileActivator;
-    private ONSStats mONSStats;
     private Handler mHandler = null;
 
     private final Object mLock = new Object();
@@ -604,24 +602,6 @@ public class OpportunisticNetworkService extends Service {
                         }
                     }
                     break;
-
-                    case ONSProfileDownloader.ACTION_ONS_ESIM_DOWNLOAD: {
-                        if (!Flags.enableOnsCleanup()) {
-                            mONSProfileActivator.getONSProfileDownloader().onCallbackIntentReceived(
-                                mIntent.getParcelableExtra(Intent.EXTRA_INTENT),
-                                mIntent.getIntExtra(ONSProfileResultReceiver.EXTRA_RESULT_CODE, 0)
-                            );
-                        }
-                    }
-                    break;
-
-                    case ONSProfileConfigurator.ACTION_ONS_ESIM_CONFIG: {
-                        mONSProfileActivator.getONSProfileConfigurator().onCallbackIntentReceived(
-                                mIntent.getParcelableExtra(Intent.EXTRA_INTENT),
-                                mIntent.getIntExtra(ONSProfileResultReceiver.EXTRA_RESULT_CODE, 0)
-                        );
-                    }
-                    break;
                 }
             }
         }.setIntent(intent));
@@ -658,11 +638,9 @@ public class OpportunisticNetworkService extends Service {
         mSubscriptionManager = (SubscriptionManager) mContext.getSystemService(
                 Context.TELEPHONY_SUBSCRIPTION_SERVICE);
         mONSConfigInputHashMap = new HashMap<String, ONSConfigInput>();
-        mONSStats = new ONSStats(mContext, mSubscriptionManager);
         mContext.registerReceiver(mBroadcastReceiver,
             new IntentFilter(TelephonyIntents.ACTION_SIM_STATE_CHANGED));
         enableOpportunisticNetwork(getPersistentEnableState());
-        mONSProfileActivator = new ONSProfileActivator(mContext, mONSStats);
         mCarrierConfigManager = mContext.getSystemService(CarrierConfigManager.class);
         if (mCarrierConfigManager != null) {
             // Registers for carrier config changes and runs on handler thread
@@ -691,9 +669,7 @@ public class OpportunisticNetworkService extends Service {
                         int carrierId, int specificCarrierId) {
 
                     boolean isUserUnlocked = mUserManager.isUserUnlocked();
-                    if (isUserUnlocked) {
-                        mONSProfileActivator.handleCarrierConfigChange();
-                    } else {
+                    if (!isUserUnlocked) {
                         log("User is locked");
                         // Register the UnlockReceiver for trigger after Unlocked.
                         mContext.registerReceiver(mUserUnlockedReceiver, new IntentFilter(
@@ -711,7 +687,6 @@ public class OpportunisticNetworkService extends Service {
         public void onReceive(Context context, Intent intent) {
             if (Intent.ACTION_USER_UNLOCKED.equals(intent.getAction())) {
                 log("Received UserUnlockedReceiver");
-                mONSProfileActivator.handleCarrierConfigChange();
             }
         }
     };
@@ -982,12 +957,6 @@ public class OpportunisticNetworkService extends Service {
         try {
             pw.println(OpportunisticNetworkService.class.getSimpleName() + ":");
             pw.println("  mIsEnabled = " + getEnableState());
-            // Add null checks to prevent a race condition crash in the `dump` method.
-            // A test is needed to verify the fix by calling `dump` before initialization
-            // is complete, ensuring no NPE
-            if (mONSProfileActivator != null) {
-                mONSProfileActivator.dump(fd, pw, args);
-            }
             if (mProfileSelector != null) {
                 mProfileSelector.dump(fd, pw, args);
             }
