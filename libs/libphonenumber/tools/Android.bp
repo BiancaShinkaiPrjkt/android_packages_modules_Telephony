@@ -1,0 +1,15 @@
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+python_test_host {
+    name: "test_update_libphonenumber",
+    main: "test_update_libphonenumber.py",
+    srcs: [
+        "test_update_libphonenumber.py",
+        "update_libphonenumber.py",
+    ],
+    test_options: {
+        unit_test: true,
+    },
+}
