@@ -145,4 +145,15 @@ flag {
   }
 }
 
+# OWNER=gargakash TARGET=26Q4
+flag {
+  name: "phone_account_changed_broadcast"
+  is_exported: true
+  namespace: "telecom"
+  description: "Gates the new ACTION_PHONE_ACCOUNT_CHANGED broadcast API."
+  bug: "506925289"
+  metadata {
+      purpose: PURPOSE_FEATURE
+  }
+}
 
