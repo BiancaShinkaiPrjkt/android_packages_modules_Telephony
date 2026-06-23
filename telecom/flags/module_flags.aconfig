@@ -157,3 +157,14 @@ flag {
   }
 }
 
+# OWNER=abiak TARGET=26Q4
+flag {
+  name: "support_tethered_call_property"
+  is_exported: true
+  namespace: "telecom"
+  description: "When set, Telecom supports the Connection.PROPERTY_IS_TETHERED_CALL configuration."
+  bug: "513318023"
+  metadata {
+      purpose: PURPOSE_FEATURE
+  }
+}
