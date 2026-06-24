@@ -265,6 +265,17 @@ flag {
     }
 }
 
+# OWNER=pmadapurmath TARGET=26Q4
+flag {
+    name: "bt_active_device_cache_fix"
+    namespace: "telecom"
+    description: "Fixes a race that's caused by incorrect overwriting of the active device cache"
+    bug: "525474929"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
 # OWNER=wyte TARGET=26Q4
 flag {
     name: "call_forwarding_confirmation_dialog"
