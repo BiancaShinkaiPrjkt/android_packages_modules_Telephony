@@ -264,3 +264,14 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+# OWNER=tgunn TARGET=26Q4
+flag {
+  name: "customizable_ramping_ringer"
+  namespace: "telecom"
+  description: "Allow customization of ramping ringer configurations."
+  bug: "493570585"
+  metadata {
+      purpose: PURPOSE_BUGFIX
+  }
+}
