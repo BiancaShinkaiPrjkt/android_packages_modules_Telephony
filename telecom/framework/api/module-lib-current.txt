@@ -6,16 +6,16 @@ package android.telecom {
     method @Nullable @RequiresPermission(android.Manifest.permission.MODIFY_PHONE_STATE) public android.telecom.Connection onCreateUnknownConnection(@NonNull android.telecom.PhoneAccountHandle, @NonNull android.telecom.ConnectionRequest);
   }
 
-  @FlaggedApi("android.telecom.flags.telecom_mainline_api") public class TelecomFrameworkInitializer {
+  public class TelecomFrameworkInitializer {
     method public static void registerServiceWrapper();
   }
 
-  @FlaggedApi("android.telecom.flags.telecom_mainline_api") public final class TelecomServiceInitializerRepository {
+  public final class TelecomServiceInitializerRepository {
     method @Nullable public static android.telecom.TelecomServiceInitializerRepository.Initializer getInitializer();
     method public static void setInitializer(@Nullable android.telecom.TelecomServiceInitializerRepository.Initializer);
   }
 
-  @FlaggedApi("android.telecom.flags.telecom_mainline_api") public static interface TelecomServiceInitializerRepository.Initializer {
+  public static interface TelecomServiceInitializerRepository.Initializer {
     method @Nullable public android.os.IBinder initialize(@NonNull android.content.Context);
   }
 

@@ -170,7 +170,7 @@ package android.telecom {
 
   public abstract class ConnectionService extends android.app.Service {
     method public final void addExistingConnection(@NonNull android.telecom.PhoneAccountHandle, @NonNull android.telecom.Connection, @NonNull android.telecom.Conference);
-    method @FlaggedApi("android.telecom.flags.telecom_mainline_api") public void onBindClient(@Nullable android.content.Intent);
+    method public void onBindClient(@Nullable android.content.Intent);
   }
 
   public final class DisconnectCause implements android.os.Parcelable {
@@ -476,7 +476,7 @@ package android.telecom {
     field public static final String EXTRA_IS_USER_INTENT_EMERGENCY_CALL = "android.telecom.extra.IS_USER_INTENT_EMERGENCY_CALL";
     field public static final String EXTRA_TTY_PREFERRED_MODE = "android.telecom.extra.TTY_PREFERRED_MODE";
     field public static final String EXTRA_UNKNOWN_CALL_HANDLE = "android.telecom.extra.UNKNOWN_CALL_HANDLE";
-    field @FlaggedApi("android.telecom.flags.telecom_mainline_api") public static final String PERMISSION_TELECOM_UI_ACCESS = "com.android.telephonycore.permission.TELECOM_UI_ACCESS";
+    field public static final String PERMISSION_TELECOM_UI_ACCESS = "com.android.telephonycore.permission.TELECOM_UI_ACCESS";
     field @Deprecated public static final int TTY_MODE_FULL = 1; // 0x1
     field @Deprecated public static final int TTY_MODE_HCO = 2; // 0x2
     field @Deprecated public static final int TTY_MODE_OFF = 0; // 0x0
