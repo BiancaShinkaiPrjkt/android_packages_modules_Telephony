@@ -278,6 +278,7 @@ package android.telecom {
     method public int getEndpointType();
     method @NonNull public android.os.ParcelUuid getIdentifier();
     method public void writeToParcel(@NonNull android.os.Parcel, int);
+    field @FlaggedApi("android.telecom.flags.reset_call_endpoint") @NonNull public static final android.telecom.CallEndpoint BASELINE_ENDPOINT;
     field @NonNull public static final android.os.Parcelable.Creator<android.telecom.CallEndpoint> CREATOR;
     field public static final int TYPE_BLUETOOTH = 2; // 0x2
     field public static final int TYPE_EARPIECE = 1; // 0x1

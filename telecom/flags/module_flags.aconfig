@@ -168,3 +168,15 @@ flag {
       purpose: PURPOSE_FEATURE
   }
 }
+
+# OWNER=huiwang TARGET=26Q4
+flag {
+  name: "reset_call_endpoint"
+  is_exported: true
+  namespace: "telecom"
+  description: "All the app to reset the call endpoint request"
+  bug: "395027567"
+  metadata {
+      purpose: PURPOSE_FEATURE
+  }
+}
