@@ -16,3 +16,11 @@ flag {
   bug: "435429723"
   is_exported: true
 }
+
+flag {
+  name: "enable_ons_mainline_api"
+  namespace: "telephony"
+  description: "Flag to guard new ONS mainline APIs exposed to platform"
+  bug: "527546578"
+  is_exported: false
+}
