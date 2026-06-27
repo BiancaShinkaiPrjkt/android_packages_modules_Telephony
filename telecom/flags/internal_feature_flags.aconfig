@@ -1,0 +1,13 @@
+package: "com.android.internal.telecom.flags"
+container: "com.android.telephonycore"
+
+# OWNER=huiwang TARGET=26Q4
+flag {
+  name: "session_per_call"
+  namespace: "telecom"
+  description: "support the audio session per call"
+  bug: "525493636"
+  metadata {
+      purpose: PURPOSE_FEATURE
+  }
+}
