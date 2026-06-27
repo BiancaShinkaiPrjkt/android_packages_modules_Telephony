@@ -1,10 +1,12 @@
 # Bug component: 20868
 # Owners for Telephony
 # go/keep-sorted start
+abhisultaniya@google.com
 amruthr@google.com
 arunrajms@google.com
 arunvoddu@google.com
 breadley@google.com
+chinmayd@google.com
 fionaxu@google.com
 grantmenke@google.com
 huiwang@google.com
@@ -25,6 +27,7 @@ tgunn@google.com
 tjstuart@google.com
 vithalangarkar@google.com
 younsung@google.com
+ysnam@google.com
 # go/keep-sorted end
 
 include platform/packages/modules/common:/MODULES_OWNERS  # see go/mainline-owners-policy
