@@ -37,3 +37,15 @@ java_aconfig_library {
         "//packages/modules/Telephony:__subpackages__",
     ],
 }
+
+java_aconfig_library {
+    name: "telephony_module_flags_exported_lib",
+    aconfig_declarations: "telephony_aconfig_flags",
+    mode: "exported",
+    min_sdk_version: "36",
+    apex_available: [
+        "//apex_available:platform",
+        "com.android.telephonycore",
+    ],
+    defaults: ["framework-minus-apex-aconfig-java-defaults"],
+}

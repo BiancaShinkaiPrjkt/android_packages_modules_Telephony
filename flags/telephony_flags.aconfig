@@ -22,5 +22,5 @@ flag {
   namespace: "telephony"
   description: "Flag to guard new ONS mainline APIs exposed to platform"
   bug: "527546578"
-  is_exported: false
+  is_exported: true
 }
