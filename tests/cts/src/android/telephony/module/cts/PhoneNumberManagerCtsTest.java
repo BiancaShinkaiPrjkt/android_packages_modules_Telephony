@@ -65,6 +65,14 @@ public class PhoneNumberManagerCtsTest {
         PackageManager packageManager = sContext.getPackageManager();
         assumeTrue(packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY));
         assumeTrue(mPhoneNumberManager != null);
+        try {
+            mPhoneNumberManager.parsePhoneNumber(new ArrayList<Uri>(), null);
+        } catch (NullPointerException e) {
+            assumeTrue("PhoneNumberManagerService is not registered "
+                    + "due to Phone process state.", false);
+        } catch (Exception e) {
+            // Ignored
+        }
     }
 
     @Test

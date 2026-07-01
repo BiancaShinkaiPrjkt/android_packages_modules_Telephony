@@ -276,17 +276,6 @@ flag {
     }
 }
 
-# OWNER=wyte TARGET=26Q4
-flag {
-    name: "call_forwarding_confirmation_dialog"
-    namespace: "telecom"
-    description: "Show a warning dialog when a user tries to dial a call forwarding USSD code"
-    bug: "519779211"
-    metadata {
-        purpose: PURPOSE_BUGFIX
-    }
-}
-
 # OWNER=tgunn TARGET=26Q4
 flag {
   name: "customizable_ramping_ringer"
@@ -296,4 +285,15 @@ flag {
   metadata {
       purpose: PURPOSE_BUGFIX
   }
+}
+
+# OWNER=wyte TARGET=26Q4
+flag {
+    name: "call_forwarding_confirmation_dialog_enabled"
+    namespace: "telecom"
+    description: "Show a warning dialog when a user tries to dial a call forwarding USSD code"
+    bug: "510619128"
+    metadata {
+        purpose: PURPOSE_FEATURE
+    }
 }
