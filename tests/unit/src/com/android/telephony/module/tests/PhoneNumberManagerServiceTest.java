@@ -15,12 +15,15 @@
  */
 package com.android.telephony.module.tests;
 
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.when;
 
 import android.content.Context;
+import android.net.Uri;
 import android.telephony.CarrierConfigManager;
+import android.telephony.ParsedPhoneNumber;
 import android.telephony.SubscriptionManager;
 
 import com.android.internal.telephony.PhoneNumberManagerService;
@@ -29,6 +32,8 @@ import org.junit.Before;
 import org.junit.Test;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
+
+import java.util.Arrays;
 
 public class PhoneNumberManagerServiceTest {
 
@@ -60,5 +65,14 @@ public class PhoneNumberManagerServiceTest {
     public void constructor_withValidContext_createsController() {
         PhoneNumberManagerService service = new PhoneNumberManagerService(mContext);
         assertNotNull(service);
+    }
+
+    @Test
+    public void parsePhoneNumber_withMalformedUri_doesNotThrow() {
+        PhoneNumberManagerService service = new PhoneNumberManagerService(mContext);
+        ParsedPhoneNumber result = service.parsePhoneNumber(
+                Arrays.asList(Uri.parse("sip:@")), "US");
+        assertNotNull(result);
+        assertFalse(result.isValidPhoneNumber());
     }
 }
