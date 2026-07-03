@@ -14,13 +14,12 @@
  * limitations under the License.
  */
 
-package com.android.ons;
+package com.android.internal.telephony.ons;
 
 import static android.telephony.SubscriptionManager.INVALID_SUBSCRIPTION_ID;
 
 import android.telephony.AvailableNetworkInfo;
 
-import com.android.internal.telephony.IUpdateAvailableNetworksCallback;
 
 import java.util.List;
 

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package com.android.ons;
+package com.android.internal.telephony.ons;
 
 import android.annotation.NonNull;
 import android.content.Context;
@@ -39,7 +39,6 @@ import android.util.ArraySet;
 import android.util.Log;
 
 import com.android.internal.annotations.VisibleForTesting;
-import com.android.internal.util.ArrayUtils;
 
 import java.io.FileDescriptor;
 import java.io.PrintWriter;
@@ -58,6 +57,7 @@ import java.util.concurrent.TimeUnit;
  */
 public class ONSNetworkScanCtlr {
     private static final String TAG = "ONSNetworkScanCtlr";
+    private static final int MAX_INCREMENTAL_PERIODICITY_SEC = 10;
     private static final boolean DBG = true;
     private static final int SEARCH_PERIODICITY_FAST = (int) TimeUnit.MINUTES.toSeconds(1);
     private static final int MAX_SEARCH_TIME = (int) TimeUnit.MINUTES.toSeconds(1);
@@ -122,7 +122,7 @@ public class ONSNetworkScanCtlr {
         }
 
         @Override
-        public void onError(@NetworkScan.ScanErrorCode int error) {
+        public void onError(int error) {
             logDebug("Scan error " + error);
             Message message = Message.obtain(mHandler, MSG_SCAN_ERROR, error);
             message.sendToTarget();
@@ -262,12 +262,14 @@ public class ONSNetworkScanCtlr {
     @VisibleForTesting
     protected String getMccMnc(CellInfo cellInfo) {
         if (cellInfo instanceof CellInfoLte) {
-            return ((CellInfoLte) cellInfo).getCellIdentity().getMccString()
-                    + ((CellInfoLte) cellInfo).getCellIdentity().getMncString();
+            android.telephony.CellIdentityLte identity =
+                    (android.telephony.CellIdentityLte) ((CellInfoLte) cellInfo).getCellIdentity();
+            return identity.getMccString() + identity.getMncString();
         }
         else if (cellInfo instanceof CellInfoNr) {
-            return ((CellInfoNr) cellInfo).getCellIdentity().getMccString()
-                    + ((CellInfoNr) cellInfo).getCellIdentity().getMncString();
+            android.telephony.CellIdentityNr identity =
+                    (android.telephony.CellIdentityNr) ((CellInfoNr) cellInfo).getCellIdentity();
+            return identity.getMccString() + identity.getMncString();
         }
 
         return null;
@@ -311,7 +313,7 @@ public class ONSNetworkScanCtlr {
                 for (RadioAccessSpecifier radioAccessSpecifier : radioAccessSpecifiers) {
                     int radioAccessNetworkType = radioAccessSpecifier.getRadioAccessNetwork();
                     int[] bands = radioAccessSpecifier.getBands();
-                    if (!ArrayUtils.isEmpty(bands)) {
+                    if (bands != null && bands.length != 0) {
                         if (mIs4gScanEnabled && radioAccessNetworkType
                                 == AccessNetworkConstants.AccessNetworkType.EUTRAN) {
                             bandSet4G.addAll(Arrays.stream(bands).boxed().toList());
@@ -353,7 +355,7 @@ public class ONSNetworkScanCtlr {
 
         NetworkScanRequest networkScanRequest = new NetworkScanRequest(
             NetworkScanRequest.SCAN_TYPE_PERIODIC, ras, periodicity, MAX_SEARCH_TIME, false,
-            NetworkScanRequest.MAX_INCREMENTAL_PERIODICITY_SEC, mccMncs);
+            MAX_INCREMENTAL_PERIODICITY_SEC, mccMncs);
         mMccMncs = mccMncs;
         return networkScanRequest;
     }
@@ -389,7 +391,7 @@ public class ONSNetworkScanCtlr {
 
         // start new scan
         networkScan = mTelephonyManager.requestNetworkScan(networkScanRequest,
-                mNetworkScanCallback);
+                mHandler::post, mNetworkScanCallback);
 
         mCurrentScan = networkScan;
         mIsScanActive = true;
@@ -404,7 +406,7 @@ public class ONSNetworkScanCtlr {
         logDebug("restartScan");
         if (mCurrentScanRequest != null) {
             networkScan = mTelephonyManager.requestNetworkScan(mCurrentScanRequest,
-                    mNetworkScanCallback);
+                    mHandler::post, mNetworkScanCallback);
             mIsScanActive = true;
         }
     }

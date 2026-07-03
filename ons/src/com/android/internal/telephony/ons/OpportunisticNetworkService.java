@@ -14,11 +14,14 @@
  * limitations under the License.
  */
 
-package com.android.ons;
+package com.android.internal.telephony.ons;
 
 import android.annotation.NonNull;
 import android.annotation.Nullable;
+import android.annotation.PermissionManuallyEnforced;
+import android.annotation.SuppressLint;
 import android.app.ActivityManager;
+import android.app.AppOpsManager;
 import android.app.Service;
 import android.compat.Compatibility;
 import android.compat.annotation.ChangeId;
@@ -30,6 +33,7 @@ import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.os.Binder;
+import android.os.Process;
 import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
@@ -51,13 +55,7 @@ import android.util.Log;
 
 import com.android.internal.annotations.GuardedBy;
 import com.android.internal.annotations.VisibleForTesting;
-import com.android.internal.telephony.IOns;
-import com.android.internal.telephony.ISetOpportunisticDataCallback;
-import com.android.internal.telephony.IUpdateAvailableNetworksCallback;
-import com.android.internal.telephony.TelephonyIntents;
-import com.android.internal.telephony.TelephonyPermissions;
 import com.android.internal.telephony.flags.Flags;
-import com.android.internal.telephony.util.TelephonyUtils;
 
 import java.io.FileDescriptor;
 import java.io.PrintWriter;
@@ -220,7 +218,7 @@ public class OpportunisticNetworkService extends Service {
             return;
         }
         List<SubscriptionInfo> subscriptionInfos =
-            mSubscriptionManager.getActiveSubscriptionInfoList(false);
+            mSubscriptionManager.getCompleteActiveSubscriptionInfoList();
         if (subscriptionInfos == null) {
           return;
         }
@@ -246,7 +244,7 @@ public class OpportunisticNetworkService extends Service {
     }
 
     private boolean hasOpportunisticSubPrivilege(String callingPackage, int subId) {
-        return mTelephonyManager.hasCarrierPrivileges(subId)
+        return mTelephonyManager.createForSubscriptionId(subId).hasCarrierPrivileges()
                 || canManageSubscription(
                 mProfileSelector.getOpportunisticSubInfo(subId), callingPackage);
     }
@@ -268,9 +266,10 @@ public class OpportunisticNetworkService extends Service {
          * @return returns true if successfully set.
          */
         @Override
+        @PermissionManuallyEnforced
         public boolean setEnable(boolean enable, String callingPackage) {
-            TelephonyPermissions.enforceCallingOrSelfModifyPermissionOrCarrierPrivilege(
-                    mContext, SubscriptionManager.getDefaultSubscriptionId(), "setEnable");
+            enforceCallingOrSelfModifyPermissionOrCarrierPrivilege(
+                    SubscriptionManager.getDefaultSubscriptionId(), "setEnable");
 
             enforceTelephonyFeatureWithException(callingPackage,
                     PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS, "setEnable");
@@ -301,10 +300,10 @@ public class OpportunisticNetworkService extends Service {
          * @param callingPackage caller's package name
          */
         @Override
+        @PermissionManuallyEnforced
         public boolean isEnabled(String callingPackage) {
-            TelephonyPermissions
-                    .enforceCallingOrSelfReadPrivilegedPhoneStatePermissionOrCarrierPrivilege(
-                            mContext, SubscriptionManager.getDefaultSubscriptionId(), "isEnabled");
+            enforceCallingOrSelfReadPrivilegedPhoneStatePermissionOrCarrierPrivilege(
+                    SubscriptionManager.getDefaultSubscriptionId(), "isEnabled");
 
             enforceTelephonyFeatureWithException(callingPackage,
                     PackageManager.FEATURE_TELEPHONY_RADIO_ACCESS, "isEnabled");
@@ -327,16 +326,17 @@ public class OpportunisticNetworkService extends Service {
          * @param callingPackage caller's package name
          *
          */
+        @PermissionManuallyEnforced
         public void setPreferredDataSubscriptionId(int subId, boolean needValidation,
                 ISetOpportunisticDataCallback callback, String callingPackage) {
             logDebug("setPreferredDataSubscriptionId subId:" + subId
                     + " callingPackage:" + callingPackage);
             if (!enforceModifyPhoneStatePermission(mContext)) {
-                TelephonyPermissions.enforceCallingOrSelfCarrierPrivilege(mContext,
+                enforceCallingOrSelfCarrierPrivilege(
                         SubscriptionManager.getDefaultSubscriptionId(),
                         "setPreferredDataSubscriptionId");
                 if (subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
-                    TelephonyPermissions.enforceCallingOrSelfCarrierPrivilege(mContext, subId,
+                    enforceCallingOrSelfCarrierPrivilege(subId,
                             "setPreferredDataSubscriptionId");
                 }
             } else {
@@ -372,10 +372,10 @@ public class OpportunisticNetworkService extends Service {
          *
          */
         @Override
+        @PermissionManuallyEnforced
         public int getPreferredDataSubscriptionId(String callingPackage,
                 String callingFeatureId) {
-            if (!TelephonyPermissions.checkReadPhoneStateOnAnyActiveSub(
-                    mContext,
+            if (!checkReadPhoneStateOnAnyActiveSub(
                     Binder.getCallingPid(),
                     Binder.getCallingUid(),
                     callingPackage,
@@ -415,6 +415,7 @@ public class OpportunisticNetworkService extends Service {
          * {@link android.Manifest.permission#MODIFY_PHONE_STATE MODIFY_PHONE_STATE}.
          *
          */
+        @PermissionManuallyEnforced
         public void updateAvailableNetworks(List<AvailableNetworkInfo> availableNetworks,
                 IUpdateAvailableNetworksCallback callback, String callingPackage) {
             logDebug("updateAvailableNetworks: " + availableNetworks);
@@ -433,7 +434,7 @@ public class OpportunisticNetworkService extends Service {
                 }
             } else {
                 // check if the app has primary carrier permission
-                TelephonyPermissions.enforceCallingOrSelfCarrierPrivilege(mContext,
+                enforceCallingOrSelfCarrierPrivilege(
                         SubscriptionManager.getDefaultSubscriptionId(), "updateAvailableNetworks");
 
                 enforceTelephonyFeatureWithException(callingPackage,
@@ -524,13 +525,13 @@ public class OpportunisticNetworkService extends Service {
                 final long identity = Binder.clearCallingIdentity();
                 boolean isActiveSubId = false;
                 try {
-                    isActiveSubId =
-                            mSubscriptionManager.isActiveSubId(availableNetworkInfo.getSubId());
+                    isActiveSubId = mSubscriptionManager.isActiveSubscriptionId(
+                            availableNetworkInfo.getSubId());
                 } finally {
                     Binder.restoreCallingIdentity(identity);
                 }
                 if (isActiveSubId) {
-                    TelephonyPermissions.enforceCallingOrSelfCarrierPrivilege(mContext,
+                    enforceCallingOrSelfCarrierPrivilege(
                         availableNetworkInfo.getSubId(), "updateAvailableNetworks");
                 } else {
                     // check if the app has opportunistic carrier permission
@@ -550,6 +551,7 @@ public class OpportunisticNetworkService extends Service {
          * Dump the state of {@link IOns}.
          */
         @Override
+        @PermissionManuallyEnforced
         public void dump(@NonNull FileDescriptor fd, @NonNull PrintWriter printWriter,
                 @NonNull String[] args) {
             OpportunisticNetworkService.this.dump(fd, printWriter, args);
@@ -562,6 +564,7 @@ public class OpportunisticNetworkService extends Service {
     }
 
     @Override
+    @SuppressLint("NewApi")
     public void onCreate() {
         startWorkerThreadAndInit();
 
@@ -570,7 +573,7 @@ public class OpportunisticNetworkService extends Service {
                 .getTelephonyServiceManager()
                 .getOpportunisticNetworkServiceRegisterer();
         if (opportunisticNetworkServiceRegisterer.get() == null) {
-            opportunisticNetworkServiceRegisterer.register(mBinder);
+            opportunisticNetworkServiceRegisterer.publishBinderService(mBinder);
         }
     }
 
@@ -631,7 +634,7 @@ public class OpportunisticNetworkService extends Service {
     protected void initialize(Context context) {
         mContext = context;
         createMsgHandler();
-        mTelephonyManager = TelephonyManager.from(mContext);
+        mTelephonyManager = mContext.getSystemService(TelephonyManager.class);
         mProfileSelector = new ONSProfileSelector(mContext, mProfileSelectionCallback);
         mSharedPref = mContext.createDeviceProtectedStorageContext().getSharedPreferences(
                 PREF_NAME, Context.MODE_PRIVATE);
@@ -639,7 +642,7 @@ public class OpportunisticNetworkService extends Service {
                 Context.TELEPHONY_SUBSCRIPTION_SERVICE);
         mONSConfigInputHashMap = new HashMap<String, ONSConfigInput>();
         mContext.registerReceiver(mBroadcastReceiver,
-            new IntentFilter(TelephonyIntents.ACTION_SIM_STATE_CHANGED));
+            new IntentFilter(TelephonyManager.ACTION_SIM_CARD_STATE_CHANGED));
         enableOpportunisticNetwork(getPersistentEnableState());
         mCarrierConfigManager = mContext.getSystemService(CarrierConfigManager.class);
         if (mCarrierConfigManager != null) {
@@ -698,15 +701,14 @@ public class OpportunisticNetworkService extends Service {
         if (availableNetworks != null && !availableNetworks.isEmpty()) {
             final long identity = Binder.clearCallingIdentity();
             try {
-                SubscriptionInfo subscriptionInfo =
-                    mSubscriptionManager.getDefaultVoiceSubscriptionInfo();
-                if (subscriptionInfo != null) {
+                int defaultVoiceSubId = mSubscriptionManager.getDefaultVoiceSubscriptionId();
+                if (defaultVoiceSubId != SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
                     ONSConfigInput onsConfigInput =
                             new ONSConfigInput(
                                     availableNetworks,
                                     callbackStub,
                                     availableNetworks.getFirst().getSubId() /* preferredDataSub */,
-                                    subscriptionInfo.getSubscriptionId() /* primarySub */);
+                                    defaultVoiceSubId /* primarySub */);
                     setCarrierAppConfig(onsConfigInput);
                 }
                 // standalone opportunistic subscription should be handled in priority.
@@ -922,17 +924,21 @@ public class OpportunisticNetworkService extends Service {
      */
     private void enforceTelephonyFeatureWithException(@Nullable String callingPackage,
             @NonNull String telephonyFeature, @NonNull String methodName) {
-        TelephonyUtils.enforceTelephonyFeatureWithException(callingPackage, mPackageManager,
-                mVendorApiLevel, telephonyFeature, methodName);
+        if (skipEnforceTelephonyFeatureWithException(callingPackage, mVendorApiLevel)) {
+            return;
+        }
+        if (mPackageManager.hasSystemFeature(telephonyFeature)) {
+            return;
+        }
+        throw new UnsupportedOperationException(
+                methodName + " is unsupported without " + telephonyFeature);
     }
 
     private boolean canManageSubscription(SubscriptionInfo subInfo, String packageName) {
-        if (UserManager.isHeadlessSystemUserMode()) {
-            return mSubscriptionManager.canManageSubscriptionAsUser(subInfo, packageName,
-                    UserHandle.of(ActivityManager.getCurrentUser()));
-        } else {
-            return mSubscriptionManager.canManageSubscription(subInfo, packageName);
-        }
+        if (subInfo == null) return false;
+        return mTelephonyManager.createForSubscriptionId(subInfo.getSubscriptionId())
+                .checkCarrierPrivilegesForPackage(packageName)
+                == TelephonyManager.CARRIER_PRIVILEGE_STATUS_HAS_ACCESS;
     }
 
     private void log(String msg) {
@@ -965,5 +971,95 @@ public class OpportunisticNetworkService extends Service {
         } finally {
             Binder.restoreCallingIdentity(token);
         }
+    }
+
+    private static final int TELEPHONY_FEATURE_ENFORCEMENT_VENDOR_API_LEVEL = 202704;
+    private static final long ENABLE_FEATURE_MAPPING = 297989574L;
+
+    private int getCarrierPrivilegeStatus(int subId, int uid) {
+        if (uid == Process.SYSTEM_UID || uid == Process.PHONE_UID) {
+            return TelephonyManager.CARRIER_PRIVILEGE_STATUS_HAS_ACCESS;
+        }
+        final long identity = Binder.clearCallingIdentity();
+        try {
+            return mTelephonyManager.createForSubscriptionId(subId).getCarrierPrivilegeStatus(uid);
+        } finally {
+            Binder.restoreCallingIdentity(identity);
+        }
+    }
+
+    private boolean checkCarrierPrivilegeForAnySubId(int uid) {
+        int[] activeSubIds;
+        final long identity = Binder.clearCallingIdentity();
+        try {
+            activeSubIds = mSubscriptionManager.getCompleteActiveSubscriptionIdList();
+        } finally {
+            Binder.restoreCallingIdentity(identity);
+        }
+        for (int activeSubId : activeSubIds) {
+            if (getCarrierPrivilegeStatus(activeSubId, uid)
+                    == TelephonyManager.CARRIER_PRIVILEGE_STATUS_HAS_ACCESS) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void enforceCallingOrSelfModifyPermissionOrCarrierPrivilege(int subId, String message) {
+        if (mContext.checkCallingOrSelfPermission(android.Manifest.permission.MODIFY_PHONE_STATE)
+                == PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
+        enforceCallingOrSelfCarrierPrivilege(subId, message);
+    }
+
+    private void enforceCallingOrSelfReadPrivilegedPhoneStatePermissionOrCarrierPrivilege(
+            int subId, String message) {
+        if (mContext.checkCallingOrSelfPermission(
+                android.Manifest.permission.READ_PRIVILEGED_PHONE_STATE)
+                == PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
+        enforceCallingOrSelfCarrierPrivilege(subId, message);
+    }
+
+    private void enforceCallingOrSelfCarrierPrivilege(int subId, String message) {
+        if (getCarrierPrivilegeStatus(subId, Binder.getCallingUid())
+                != TelephonyManager.CARRIER_PRIVILEGE_STATUS_HAS_ACCESS) {
+            throw new SecurityException(message);
+        }
+    }
+
+    private boolean checkReadPhoneStateOnAnyActiveSub(
+            int pid, int uid, String callingPackage, @Nullable String callingFeatureId,
+            String message) {
+        if (mContext.checkPermission(
+                android.Manifest.permission.READ_PRIVILEGED_PHONE_STATE, pid, uid)
+                == PackageManager.PERMISSION_GRANTED) {
+            return true;
+        }
+        if (mContext.checkPermission(android.Manifest.permission.READ_PHONE_STATE, pid, uid)
+                != PackageManager.PERMISSION_GRANTED) {
+            return checkCarrierPrivilegeForAnySubId(uid);
+        }
+        AppOpsManager appOps = mContext.getSystemService(AppOpsManager.class);
+        return appOps.noteOpNoThrow(AppOpsManager.OPSTR_READ_PHONE_STATE, uid, callingPackage,
+                callingFeatureId, null) == AppOpsManager.MODE_ALLOWED;
+    }
+
+    private boolean skipEnforceTelephonyFeatureWithException(
+            @Nullable String callingPackage, int vendorApiLevel) {
+        if (callingPackage == null) {
+            return true;
+        }
+        if (!android.app.compat.CompatChanges.isChangeEnabled(
+                ENABLE_FEATURE_MAPPING, callingPackage,
+                Binder.getCallingUserHandle())) {
+            return true;
+        }
+        if (vendorApiLevel < TELEPHONY_FEATURE_ENFORCEMENT_VENDOR_API_LEVEL) {
+            return true;
+        }
+        return false;
     }
 }

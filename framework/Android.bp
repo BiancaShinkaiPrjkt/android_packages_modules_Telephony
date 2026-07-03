@@ -87,6 +87,7 @@ java_sdk_library {
         "framework-telephony-aidl-stubs",
         "telephony_libphonenumber_nogeocoder",
         "service-entitlement",
+        "ons-aidl-stubs",
     ],
     min_sdk_version: "36",
     impl_library_visibility: [
