@@ -145,6 +145,18 @@ flag {
   }
 }
 
+# OWNER=breadley TARGET=26Q4
+flag {
+  name: "call_metrics_api"
+  is_exported: false
+  namespace: "telecom"
+  description: "Add a new API to match call metrics across dialer/telecom/telephony"
+  bug: "508044607"
+  metadata {
+      purpose: PURPOSE_FEATURE
+  }
+}
+
 # OWNER=gargakash TARGET=26Q4
 flag {
   name: "phone_account_changed_broadcast"
