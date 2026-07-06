@@ -2,10 +2,65 @@
 // - style=java
 package android.telephony {
 
+  @FlaggedApi("com.android.telephony.flags.enable_ons_mainline_api") public class OpportunisticNetworkException extends Exception {
+    ctor @FlaggedApi("com.android.telephony.flags.enable_ons_mainline_api") public OpportunisticNetworkException(int, @NonNull String);
+    ctor @FlaggedApi("com.android.telephony.flags.enable_ons_mainline_api") public OpportunisticNetworkException(@NonNull String);
+    method @FlaggedApi("com.android.telephony.flags.enable_ons_mainline_api") public int getErrorCode();
+    field @FlaggedApi("com.android.telephony.flags.enable_ons_mainline_api") public static final int OPPORTUNISTIC_NETWORK_ERROR_REMOTE_SERVICE_EXCEPTION = 2; // 0x2
+    field @FlaggedApi("com.android.telephony.flags.enable_ons_mainline_api") public static final int OPPORTUNISTIC_NETWORK_ERROR_SERVICE_NOT_AVAILABLE = 1; // 0x1
+    field @FlaggedApi("com.android.telephony.flags.enable_ons_mainline_api") public static final int OPPORTUNISTIC_NETWORK_ERROR_UNKNOWN = 0; // 0x0
+  }
+
+  @FlaggedApi("com.android.telephony.flags.enable_ons_mainline_api") public class OpportunisticNetworkManager {
+    method @FlaggedApi("com.android.telephony.flags.enable_ons_mainline_api") @RequiresPermission(anyOf={android.Manifest.permission.READ_PRIVILEGED_PHONE_STATE, android.Manifest.permission.READ_PHONE_STATE}) public void requestGetPreferredDataSubscriptionId(@NonNull java.util.concurrent.Executor, @NonNull android.os.OutcomeReceiver<Integer, android.telephony.OpportunisticNetworkException>);
+    method @FlaggedApi("com.android.telephony.flags.enable_ons_mainline_api") @RequiresPermission(android.Manifest.permission.READ_PRIVILEGED_PHONE_STATE) public void requestIsOpportunisticNetworkEnabled(@NonNull java.util.concurrent.Executor, @NonNull android.os.OutcomeReceiver<Boolean, android.telephony.OpportunisticNetworkException>);
+    method @FlaggedApi("com.android.telephony.flags.enable_ons_mainline_api") @RequiresPermission(android.Manifest.permission.MODIFY_PHONE_STATE) public void requestSetOpportunisticNetworkEnabled(boolean, @NonNull java.util.concurrent.Executor, @NonNull android.os.OutcomeReceiver<Void, android.telephony.OpportunisticNetworkException>);
+    method @FlaggedApi("com.android.telephony.flags.enable_ons_mainline_api") @RequiresPermission(android.Manifest.permission.MODIFY_PHONE_STATE) public void requestSetPreferredDataSubscription(@NonNull android.telephony.SetPreferredDataSubscriptionRequest, @NonNull java.util.concurrent.Executor, @NonNull android.os.OutcomeReceiver<Void, android.telephony.PreferredDataSubscriptionUpdateException>);
+    method @FlaggedApi("com.android.telephony.flags.enable_ons_mainline_api") @RequiresPermission(android.Manifest.permission.MODIFY_PHONE_STATE) public void requestUpdateAvailableNetworks(@NonNull java.util.List<android.telephony.AvailableNetworkInfo>, @NonNull java.util.concurrent.Executor, @NonNull android.os.OutcomeReceiver<Void, android.telephony.UpdateAvailableNetworksException>);
+  }
+
+  @FlaggedApi("com.android.telephony.flags.enable_ons_mainline_api") public class PreferredDataSubscriptionUpdateException extends Exception {
+    ctor @FlaggedApi("com.android.telephony.flags.enable_ons_mainline_api") public PreferredDataSubscriptionUpdateException(int, @NonNull String);
+    method @FlaggedApi("com.android.telephony.flags.enable_ons_mainline_api") public int getErrorCode();
+    field @FlaggedApi("com.android.telephony.flags.enable_ons_mainline_api") public static final int SET_OPPORTUNISTIC_SUB_INACTIVE_SUBSCRIPTION = 2; // 0x2
+    field @FlaggedApi("com.android.telephony.flags.enable_ons_mainline_api") public static final int SET_OPPORTUNISTIC_SUB_NO_OPPORTUNISTIC_SUB_AVAILABLE = 3; // 0x3
+    field @FlaggedApi("com.android.telephony.flags.enable_ons_mainline_api") public static final int SET_OPPORTUNISTIC_SUB_REMOTE_SERVICE_EXCEPTION = 4; // 0x4
+    field @FlaggedApi("com.android.telephony.flags.enable_ons_mainline_api") public static final int SET_OPPORTUNISTIC_SUB_SERVICE_NOT_AVAILABLE = 5; // 0x5
+    field @FlaggedApi("com.android.telephony.flags.enable_ons_mainline_api") public static final int SET_OPPORTUNISTIC_SUB_VALIDATION_FAILED = 1; // 0x1
+  }
+
+  @FlaggedApi("com.android.telephony.flags.enable_ons_mainline_api") public final class SetPreferredDataSubscriptionRequest {
+    method @FlaggedApi("com.android.telephony.flags.enable_ons_mainline_api") public int getSubId();
+    method @FlaggedApi("com.android.telephony.flags.enable_ons_mainline_api") public boolean isValidationNeeded();
+  }
+
+  @FlaggedApi("com.android.telephony.flags.enable_ons_mainline_api") public static final class SetPreferredDataSubscriptionRequest.Builder {
+    ctor @FlaggedApi("com.android.telephony.flags.enable_ons_mainline_api") public SetPreferredDataSubscriptionRequest.Builder(int);
+    method @FlaggedApi("com.android.telephony.flags.enable_ons_mainline_api") @NonNull public android.telephony.SetPreferredDataSubscriptionRequest build();
+    method @FlaggedApi("com.android.telephony.flags.enable_ons_mainline_api") @NonNull public android.telephony.SetPreferredDataSubscriptionRequest.Builder setValidationNeeded(boolean);
+  }
+
   @FlaggedApi("com.android.telephony.flags.phone_number_parsing_api") public final class TelephonyServicesInitializer {
     method public static void initialize();
     method @FlaggedApi("com.android.telephony.flags.support_get_phone_number_ts43") public static void initialize(@NonNull android.content.Context);
     method public static void registerServiceWrappers();
+  }
+
+  @FlaggedApi("com.android.telephony.flags.enable_ons_mainline_api") public class UpdateAvailableNetworksException extends Exception {
+    ctor @FlaggedApi("com.android.telephony.flags.enable_ons_mainline_api") public UpdateAvailableNetworksException(int, @NonNull String);
+    method @FlaggedApi("com.android.telephony.flags.enable_ons_mainline_api") public int getErrorCode();
+    field @FlaggedApi("com.android.telephony.flags.enable_ons_mainline_api") public static final int UPDATE_AVAILABLE_NETWORKS_ABORTED = 2; // 0x2
+    field @FlaggedApi("com.android.telephony.flags.enable_ons_mainline_api") public static final int UPDATE_AVAILABLE_NETWORKS_DISABLE_MODEM_FAIL = 5; // 0x5
+    field @FlaggedApi("com.android.telephony.flags.enable_ons_mainline_api") public static final int UPDATE_AVAILABLE_NETWORKS_ENABLE_MODEM_FAIL = 6; // 0x6
+    field @FlaggedApi("com.android.telephony.flags.enable_ons_mainline_api") public static final int UPDATE_AVAILABLE_NETWORKS_INVALID_ARGUMENTS = 3; // 0x3
+    field @FlaggedApi("com.android.telephony.flags.enable_ons_mainline_api") public static final int UPDATE_AVAILABLE_NETWORKS_MULTIPLE_NETWORKS_NOT_SUPPORTED = 7; // 0x7
+    field @FlaggedApi("com.android.telephony.flags.enable_ons_mainline_api") public static final int UPDATE_AVAILABLE_NETWORKS_NO_CARRIER_PRIVILEGE = 4; // 0x4
+    field @FlaggedApi("com.android.telephony.flags.enable_ons_mainline_api") public static final int UPDATE_AVAILABLE_NETWORKS_NO_OPPORTUNISTIC_SUB_AVAILABLE = 8; // 0x8
+    field @FlaggedApi("com.android.telephony.flags.enable_ons_mainline_api") public static final int UPDATE_AVAILABLE_NETWORKS_REMOTE_SERVICE_EXCEPTION = 9; // 0x9
+    field @FlaggedApi("com.android.telephony.flags.enable_ons_mainline_api") public static final int UPDATE_AVAILABLE_NETWORKS_SERVICE_IS_DISABLED = 10; // 0xa
+    field @FlaggedApi("com.android.telephony.flags.enable_ons_mainline_api") public static final int UPDATE_AVAILABLE_NETWORKS_SERVICE_NOT_AVAILABLE = 12; // 0xc
+    field @FlaggedApi("com.android.telephony.flags.enable_ons_mainline_api") public static final int UPDATE_AVAILABLE_NETWORKS_SIM_PORT_NOT_AVAILABLE = 11; // 0xb
+    field @FlaggedApi("com.android.telephony.flags.enable_ons_mainline_api") public static final int UPDATE_AVAILABLE_NETWORKS_UNKNOWN_FAILURE = 1; // 0x1
   }
 
 }

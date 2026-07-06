@@ -64,3 +64,13 @@ genrule {
     cmd: "$(location stats-log-api-gen) --java $(out) --module ons --javaPackage com.android.internal.telephony.ons --javaClass OnsStatsLog",
     out: ["com/android/internal/telephony/ons/OnsStatsLog.java"],
 }
+
+filegroup {
+    name: "framework-ons-sources",
+    srcs: [
+        "framework/java/**/*.java",
+    ],
+    visibility: [
+        "//packages/modules/Telephony:__subpackages__",
+    ],
+}

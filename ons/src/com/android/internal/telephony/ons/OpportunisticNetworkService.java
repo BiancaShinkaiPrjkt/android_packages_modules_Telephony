@@ -47,10 +47,12 @@ import android.os.UserHandle;
 import android.os.UserManager;
 import android.telephony.AvailableNetworkInfo;
 import android.telephony.CarrierConfigManager;
+import android.telephony.PreferredDataSubscriptionUpdateException;
 import android.telephony.SubscriptionInfo;
 import android.telephony.SubscriptionManager;
 import android.telephony.TelephonyFrameworkInitializer;
 import android.telephony.TelephonyManager;
+import android.telephony.UpdateAvailableNetworksException;
 import android.util.Log;
 
 import com.android.internal.annotations.GuardedBy;
@@ -342,7 +344,8 @@ public class OpportunisticNetworkService extends Service {
             } else {
                 if (getCarrierAppConfig() != null) {
                     sendSetOpptCallbackHelper(callback,
-                        TelephonyManager.SET_OPPORTUNISTIC_SUB_VALIDATION_FAILED);
+                            PreferredDataSubscriptionUpdateException
+                                    .SET_OPPORTUNISTIC_SUB_VALIDATION_FAILED);
                     return;
                 }
             }
@@ -479,11 +482,12 @@ public class OpportunisticNetworkService extends Service {
                 log("Carrier app should not pass more than one subscription");
                 if (Compatibility.isChangeEnabled(CALLBACK_ON_MORE_ERROR_CODE_CHANGE)) {
                     sendUpdateNetworksCallbackHelper(callbackStub,
-                            TelephonyManager
+                            UpdateAvailableNetworksException
                                     .UPDATE_AVAILABLE_NETWORKS_MULTIPLE_NETWORKS_NOT_SUPPORTED);
                 } else {
                     sendUpdateNetworksCallbackHelper(callbackStub,
-                            TelephonyManager.UPDATE_AVAILABLE_NETWORKS_INVALID_ARGUMENTS);
+                            UpdateAvailableNetworksException
+                                    .UPDATE_AVAILABLE_NETWORKS_INVALID_ARGUMENTS);
                 }
                 return false;
             }
@@ -502,11 +506,12 @@ public class OpportunisticNetworkService extends Service {
                 log("No opportunistic subscriptions received");
                 if (Compatibility.isChangeEnabled(CALLBACK_ON_MORE_ERROR_CODE_CHANGE)) {
                     sendUpdateNetworksCallbackHelper(callbackStub,
-                            TelephonyManager
+                            UpdateAvailableNetworksException
                                     .UPDATE_AVAILABLE_NETWORKS_NO_OPPORTUNISTIC_SUB_AVAILABLE);
                 } else {
                     sendUpdateNetworksCallbackHelper(callbackStub,
-                            TelephonyManager.UPDATE_AVAILABLE_NETWORKS_INVALID_ARGUMENTS);
+                            UpdateAvailableNetworksException
+                                    .UPDATE_AVAILABLE_NETWORKS_INVALID_ARGUMENTS);
                 }
                 return false;
             }

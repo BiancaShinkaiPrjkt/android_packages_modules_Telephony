@@ -40,10 +40,12 @@ import android.telephony.CellInfoNr;
 import android.telephony.CellSignalStrength;
 import android.telephony.SignalStrength;
 import android.telephony.SubscriptionInfo;
+import android.telephony.PreferredDataSubscriptionUpdateException;
 import android.telephony.SubscriptionManager;
 import android.telephony.TelephonyManager;
 import android.telephony.UiccCardInfo;
 import android.telephony.UiccPortInfo;
+import android.telephony.UpdateAvailableNetworksException;
 import android.telephony.euicc.EuiccManager;
 import android.text.TextUtils;
 import android.util.Log;
@@ -152,7 +154,8 @@ public class ONSProfileSelector {
 
                     if (subId == SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
                         sendUpdateNetworksCallbackHelper(mNetworkScanCallback,
-                                TelephonyManager.UPDATE_AVAILABLE_NETWORKS_INVALID_ARGUMENTS);
+                                UpdateAvailableNetworksException
+                                        .UPDATE_AVAILABLE_NETWORKS_INVALID_ARGUMENTS);
                         mNetworkScanCallback = null;
                         return;
                     }
@@ -180,7 +183,7 @@ public class ONSProfileSelector {
                         if (mNetworkScanCallback != null) {
                             if (mIsEnabled) {
                                 sendUpdateNetworksCallbackHelper(mNetworkScanCallback,
-                                        TelephonyManager
+                                        UpdateAvailableNetworksException
                                                 .UPDATE_AVAILABLE_NETWORKS_INVALID_ARGUMENTS);
                             } else {
                                 if (Compatibility.isChangeEnabled(
@@ -188,12 +191,12 @@ public class ONSProfileSelector {
                                                 .CALLBACK_ON_MORE_ERROR_CODE_CHANGE)) {
                                     sendUpdateNetworksCallbackHelper(
                                             mNetworkScanCallback,
-                                            TelephonyManager
+                                            UpdateAvailableNetworksException
                                                 .UPDATE_AVAILABLE_NETWORKS_SERVICE_IS_DISABLED);
                                 } else {
                                     sendUpdateNetworksCallbackHelper(
                                             mNetworkScanCallback,
-                                            TelephonyManager
+                                            UpdateAvailableNetworksException
                                                 .UPDATE_AVAILABLE_NETWORKS_UNKNOWN_FAILURE);
                                 }
                             }
@@ -880,10 +883,12 @@ public class ONSProfileSelector {
                 if (Compatibility.isChangeEnabled(
                         OpportunisticNetworkService.CALLBACK_ON_MORE_ERROR_CODE_CHANGE)) {
                     sendSetOpptCallbackHelper(callback,
-                            TelephonyManager.SET_OPPORTUNISTIC_SUB_REMOTE_SERVICE_EXCEPTION);
+                            PreferredDataSubscriptionUpdateException
+                                    .SET_OPPORTUNISTIC_SUB_REMOTE_SERVICE_EXCEPTION);
                 } else {
                     sendSetOpptCallbackHelper(callback,
-                            TelephonyManager.SET_OPPORTUNISTIC_SUB_VALIDATION_FAILED);
+                            PreferredDataSubscriptionUpdateException
+                                    .SET_OPPORTUNISTIC_SUB_VALIDATION_FAILED);
                 }
                 return;
             }
@@ -894,14 +899,17 @@ public class ONSProfileSelector {
                     OpportunisticNetworkService.CALLBACK_ON_MORE_ERROR_CODE_CHANGE)) {
                 if (isOpportunisticSub(subId)) {
                     sendSetOpptCallbackHelper(callback,
-                            TelephonyManager.SET_OPPORTUNISTIC_SUB_INACTIVE_SUBSCRIPTION);
+                            PreferredDataSubscriptionUpdateException
+                                    .SET_OPPORTUNISTIC_SUB_INACTIVE_SUBSCRIPTION);
                 } else {
                     sendSetOpptCallbackHelper(callback,
-                            TelephonyManager.SET_OPPORTUNISTIC_SUB_NO_OPPORTUNISTIC_SUB_AVAILABLE);
+                            PreferredDataSubscriptionUpdateException
+                                    .SET_OPPORTUNISTIC_SUB_NO_OPPORTUNISTIC_SUB_AVAILABLE);
                 }
             } else {
                 sendSetOpptCallbackHelper(callback,
-                        TelephonyManager.SET_OPPORTUNISTIC_SUB_INACTIVE_SUBSCRIPTION);
+                        PreferredDataSubscriptionUpdateException
+                                .SET_OPPORTUNISTIC_SUB_INACTIVE_SUBSCRIPTION);
             }
         }
     }
