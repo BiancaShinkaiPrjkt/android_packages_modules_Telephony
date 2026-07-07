@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package com.android.ons;
+package com.android.internal.telephony.ons;
 
 import android.content.BroadcastReceiver;
 import android.content.ComponentName;

@@ -13,11 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License
  */
-package com.android.ons;
-
-import static com.android.internal.telephony.util.TelephonyUtils.TELEPHONY_FEATURE_ENFORCEMENT_VENDOR_API_LEVEL;
+package com.android.internal.telephony.ons;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.fail;
@@ -30,7 +29,6 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.anyInt;
-import static org.mockito.Mockito.spy;
 
 import android.compat.testing.PlatformCompatChangeRule;
 import android.content.BroadcastReceiver;
@@ -51,11 +49,6 @@ import android.util.Log;
 
 import androidx.test.runner.AndroidJUnit4;
 
-import com.android.internal.telephony.IOns;
-import com.android.internal.telephony.ISetOpportunisticDataCallback;
-import com.android.internal.telephony.IUpdateAvailableNetworksCallback;
-import com.android.internal.telephony.flags.Flags;
-
 import libcore.junit.util.compat.CoreCompatChangeRule.EnableCompatChanges;
 
 import org.junit.After;
@@ -70,7 +63,6 @@ import org.mockito.Mock;
 
 import java.lang.reflect.Field;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 
 @RunWith(AndroidJUnit4.class)
@@ -82,6 +74,8 @@ public class OpportunisticNetworkServiceTest extends ONSBaseTest {
     public TestRule compatChangeRule = new PlatformCompatChangeRule();
 
     private static final String TAG = "ONSTest";
+    private static final int TELEPHONY_FEATURE_ENFORCEMENT_VENDOR_API_LEVEL = 202704;
+    private static final long ENABLE_FEATURE_MAPPING = 297989574L;
     private String pkgForDebug;
     private String pkgForFeature;
     private int mResult;
@@ -113,8 +107,6 @@ public class OpportunisticNetworkServiceTest extends ONSBaseTest {
     private static final String SYSTEM_APP_CONFIG_NAME = "systemApp";
 
     @Mock
-    private HashMap<String, ONSConfigInput> mockONSConfigInputHashMap;
-    @Mock
     private ONSProfileSelector mockProfileSelector;
     @Mock
     private CarrierConfigManager mCarrierConfigManager;
@@ -128,19 +120,29 @@ public class OpportunisticNetworkServiceTest extends ONSBaseTest {
     @Before
     public void setUp() throws Exception {
         super.setUp("ONSTest");
+        doReturn(mMockTelephonyManager)
+                .when(mMockTelephonyManager).createForSubscriptionId(anyInt());
+        doReturn(TelephonyManager.CARRIER_PRIVILEGE_STATUS_HAS_ACCESS)
+                .when(mMockTelephonyManager).getCarrierPrivilegeStatus(anyInt());
+        doReturn(true).when(mMockTelephonyManager).hasCarrierPrivileges();
         initONS();
     }
 
     private void initONS() {
         pkgForDebug = mContext != null ? mContext.getOpPackageName() : "<unknown>";
         pkgForFeature = mContext != null ? mContext.getAttributionTag() : null;
-        Intent intent = new Intent(mContext, OpportunisticNetworkService.class);
         new Thread(new Runnable() {
             @Override
             public void run() {
                 Looper.prepare();
                 mOpportunisticNetworkService = new OpportunisticNetworkService();
                 mOpportunisticNetworkService.initialize(mContext);
+                try {
+                    replaceInstance(OpportunisticNetworkService.class, "mTelephonyManager",
+                            mOpportunisticNetworkService, mMockTelephonyManager);
+                } catch (Exception e) {
+                    Log.e(TAG, "Failed to replace mTelephonyManager", e);
+                }
                 mOpportunisticNetworkService.mSubscriptionManager = mSubscriptionManager;
                 mOpportunisticNetworkService.mPackageManager = mPackageManager;
                 for (int retry = 2; retry > 0; retry--) {
@@ -173,7 +175,6 @@ public class OpportunisticNetworkServiceTest extends ONSBaseTest {
 
     @After
     public void tearDown() throws Exception {
-        super.tearDown();
         if (mOpportunisticNetworkService != null) {
             mOpportunisticNetworkService.onDestroy();
         }
@@ -204,13 +205,13 @@ public class OpportunisticNetworkServiceTest extends ONSBaseTest {
     }
 
     @Test
+    @SuppressWarnings("GuardedBy")
     public void testHandleSimStateChange() {
         ArrayList<String> mccMncs = new ArrayList<>();
         mccMncs.add("310210");
         AvailableNetworkInfo availableNetworkInfo = new AvailableNetworkInfo(1, 1, mccMncs,
                 new ArrayList<Integer>());
-        List<AvailableNetworkInfo> availableNetworkInfos =
-                new ArrayList<AvailableNetworkInfo>();
+        List<AvailableNetworkInfo> availableNetworkInfos = new ArrayList<>();
         availableNetworkInfos.add(availableNetworkInfo);
         ONSConfigInput onsConfigInput =
                 new ONSConfigInput(
@@ -220,24 +221,30 @@ public class OpportunisticNetworkServiceTest extends ONSBaseTest {
                         1);
         List<SubscriptionInfo> subscriptionInfos = new ArrayList<SubscriptionInfo>();
 
-        // Case 1: There is no Carrier app using ONS.
-        doReturn(null).when(mockONSConfigInputHashMap).get(CARRIER_APP_CONFIG_NAME);
+        mOpportunisticNetworkService.mProfileSelector = mockProfileSelector;
         mOpportunisticNetworkService.mIsEnabled = true;
-        mOpportunisticNetworkService.mONSConfigInputHashMap = mockONSConfigInputHashMap;
-        mOpportunisticNetworkService.handleSimStateChange();
-        verify(mockONSConfigInputHashMap, never()).get(SYSTEM_APP_CONFIG_NAME);
 
-        // Case 2: There is a Carrier app using ONS and no System app input.
-        doReturn(subscriptionInfos).when(mSubscriptionManager).getActiveSubscriptionInfoList(false);
-        doReturn(onsConfigInput).when(mockONSConfigInputHashMap).get(CARRIER_APP_CONFIG_NAME);
-        doReturn(null).when(mockONSConfigInputHashMap).get(SYSTEM_APP_CONFIG_NAME);
-        mOpportunisticNetworkService.mIsEnabled = true;
-        mOpportunisticNetworkService.mONSConfigInputHashMap = mockONSConfigInputHashMap;
+        // Case 1: There is no Carrier app using ONS.
+        mOpportunisticNetworkService.mONSConfigInputHashMap.clear();
+        clearInvocations(mockProfileSelector);
         mOpportunisticNetworkService.handleSimStateChange();
-        verify(mockONSConfigInputHashMap, times(1)).get(SYSTEM_APP_CONFIG_NAME);
+        verify(mockProfileSelector, never()).startProfileSelection(any(), any());
+
+        // Case 2: There is a Carrier app config, but no active SIMs matching it,
+        // and a System app config is present.
+        doReturn(subscriptionInfos).when(mSubscriptionManager).getActiveSubscriptionInfoList();
+        mOpportunisticNetworkService.mONSConfigInputHashMap.clear();
+        mOpportunisticNetworkService.mONSConfigInputHashMap.put(
+                CARRIER_APP_CONFIG_NAME, onsConfigInput);
+        mOpportunisticNetworkService.mONSConfigInputHashMap.put(
+                SYSTEM_APP_CONFIG_NAME, onsConfigInput); // Add System app config
+        clearInvocations(mockProfileSelector);
+        mOpportunisticNetworkService.handleSimStateChange();
+        verify(mockProfileSelector, times(1)).startProfileSelection(any(), any());
     }
 
     @Test
+    @SuppressWarnings("GuardedBy")
     public void testSystemPreferredDataWhileCarrierAppIsActive() {
         ArrayList<String> mccMncs = new ArrayList<>();
         mccMncs.add("310210");
@@ -254,10 +261,14 @@ public class OpportunisticNetworkServiceTest extends ONSBaseTest {
                         1);
         List<SubscriptionInfo> subscriptionInfos = new ArrayList<SubscriptionInfo>();
 
-        doReturn(subscriptionInfos).when(mSubscriptionManager).getActiveSubscriptionInfoList(false);
-        doReturn(onsConfigInput).when(mockONSConfigInputHashMap).get(CARRIER_APP_CONFIG_NAME);
+        doReturn(subscriptionInfos).when(mSubscriptionManager).getActiveSubscriptionInfoList();
+        mOpportunisticNetworkService.mONSConfigInputHashMap.clear();
+        mOpportunisticNetworkService.mONSConfigInputHashMap.put(
+                CARRIER_APP_CONFIG_NAME, onsConfigInput);
+        doReturn(PackageManager.PERMISSION_GRANTED).when(mMockContext)
+                .checkCallingOrSelfPermission(android.Manifest.permission.MODIFY_PHONE_STATE);
+        mOpportunisticNetworkService.mContext = mMockContext;
         mOpportunisticNetworkService.mIsEnabled = true;
-        mOpportunisticNetworkService.mONSConfigInputHashMap = mockONSConfigInputHashMap;
 
         runUntilReady(() -> {
             try {
@@ -344,6 +355,7 @@ public class OpportunisticNetworkServiceTest extends ONSBaseTest {
     }
 
     @Test
+    @SuppressWarnings("GuardedBy")
     public void testPriorityRuleOfActivatingAvailableNetworks() {
         ArrayList<String> mccMncs = new ArrayList<>();
         mccMncs.add("310210");
@@ -358,11 +370,15 @@ public class OpportunisticNetworkServiceTest extends ONSBaseTest {
                         mUpdateAvailableNetworksCallback,
                         availableNetworkInfos.get(0).getSubId(),
                         1);
-        doReturn(onsConfigInput).when(mockONSConfigInputHashMap).get(CARRIER_APP_CONFIG_NAME);
+        mOpportunisticNetworkService.mONSConfigInputHashMap.clear();
+        mOpportunisticNetworkService.mONSConfigInputHashMap.put(
+                CARRIER_APP_CONFIG_NAME, onsConfigInput);
         doReturn(true).when(mockProfileSelector).hasOpportunisticSub(any());
         doReturn(false).when(mockProfileSelector).containStandaloneOppSubs(any());
+        doReturn(PackageManager.PERMISSION_GRANTED).when(mMockContext)
+                .checkCallingOrSelfPermission(android.Manifest.permission.MODIFY_PHONE_STATE);
+        mOpportunisticNetworkService.mContext = mMockContext;
         mOpportunisticNetworkService.mIsEnabled = true;
-        mOpportunisticNetworkService.mONSConfigInputHashMap = mockONSConfigInputHashMap;
         mOpportunisticNetworkService.mProfileSelector = mockProfileSelector;
 
         // Assume carrier app has updated available networks at first.
@@ -410,7 +426,7 @@ public class OpportunisticNetworkServiceTest extends ONSBaseTest {
 
         // System app updated available networks which equal to null.
         // Case2: stop profile selection, if there is no any carrier app request.
-        doReturn(null).when(mockONSConfigInputHashMap).get(CARRIER_APP_CONFIG_NAME);
+        mOpportunisticNetworkService.mONSConfigInputHashMap.remove(CARRIER_APP_CONFIG_NAME);
         mReady = false;
         try {
             iOpportunisticNetworkService.updateAvailableNetworks(
@@ -429,18 +445,18 @@ public class OpportunisticNetworkServiceTest extends ONSBaseTest {
         mOpportunisticNetworkService.registerCarrierConfigChangListener();
         mOpportunisticNetworkService.mContext = mMockContext;
 
-        CarrierConfigManager.CarrierConfigChangeListener CarrierConfigChangeListener;
+        CarrierConfigManager.CarrierConfigChangeListener carrierConfigChangeListener;
 
         final ArgumentCaptor<CarrierConfigManager.CarrierConfigChangeListener> listenerCaptor =
                 ArgumentCaptor.forClass(CarrierConfigManager.CarrierConfigChangeListener.class);
 
         verify(mCarrierConfigManager).registerCarrierConfigChangeListener(any(),
                 listenerCaptor.capture());
-        CarrierConfigChangeListener = listenerCaptor.getAllValues().get(0);
+        carrierConfigChangeListener = listenerCaptor.getAllValues().get(0);
 
         // CarrierConfigChange in lock state
         when(mUserManager.isUserUnlocked()).thenReturn(false);
-        CarrierConfigChangeListener.onCarrierConfigChanged(0, 0, 0, 0);
+        carrierConfigChangeListener.onCarrierConfigChanged(0, 0, 0, 0);
 
         // handle CarrierConfigChange when state is changed from lock to unlock
         final ArgumentCaptor<BroadcastReceiver> broadcastReceiverCaptor =
@@ -452,11 +468,11 @@ public class OpportunisticNetworkServiceTest extends ONSBaseTest {
 
         // CarrierConfigChange in Unlock state
         when(mUserManager.isUserUnlocked()).thenReturn(true);
-        CarrierConfigChangeListener.onCarrierConfigChanged(0, 0, 0, 0);
+        carrierConfigChangeListener.onCarrierConfigChanged(0, 0, 0, 0);
     }
 
     @Test
-    @EnableCompatChanges({TelephonyManager.ENABLE_FEATURE_MAPPING})
+    @EnableCompatChanges({ENABLE_FEATURE_MAPPING})
     public void testTelephonyFeatureAndCompatChanges() throws Exception {
         ArrayList<String> mccMncs = new ArrayList<>();
         mccMncs.add("310210");
@@ -615,6 +631,7 @@ public class OpportunisticNetworkServiceTest extends ONSBaseTest {
     public void testUpdateAvailableNetworksForCarrierAppWithOppSubsNoActiveSubs() throws Exception {
         doReturn(PackageManager.PERMISSION_DENIED).when(mMockContext)
                 .checkCallingOrSelfPermission(android.Manifest.permission.MODIFY_PHONE_STATE);
+        doReturn(false).when(mMockTelephonyManager).hasCarrierPrivileges();
         doReturn(true).when(mockProfileSelector).hasOpportunisticSub(any());
         mOpportunisticNetworkService.mProfileSelector = mockProfileSelector;
         mOpportunisticNetworkService.mContext = mMockContext;
@@ -645,7 +662,7 @@ public class OpportunisticNetworkServiceTest extends ONSBaseTest {
         doReturn(PackageManager.PERMISSION_DENIED).when(mMockContext)
                 .checkCallingOrSelfPermission(android.Manifest.permission.MODIFY_PHONE_STATE);
         doReturn(true).when(mockProfileSelector).hasOpportunisticSub(any());
-        doReturn(true).when(mSubscriptionManager).isActiveSubId(1);
+        doReturn(true).when(mSubscriptionManager).isActiveSubscriptionId(1);
         mOpportunisticNetworkService.mProfileSelector = mockProfileSelector;
         mOpportunisticNetworkService.mContext = mMockContext;
         ArrayList<String> mccMncs = new ArrayList<>();
@@ -675,7 +692,7 @@ public class OpportunisticNetworkServiceTest extends ONSBaseTest {
         doReturn(PackageManager.PERMISSION_DENIED).when(mMockContext)
                 .checkCallingOrSelfPermission(android.Manifest.permission.MODIFY_PHONE_STATE);
         doReturn(true).when(mockProfileSelector).hasOpportunisticSub(any());
-        doReturn(true).when(mSubscriptionManager).isActiveSubId(1);
+        doReturn(true).when(mSubscriptionManager).isActiveSubscriptionId(1);
         mOpportunisticNetworkService.mProfileSelector = mockProfileSelector;
         mOpportunisticNetworkService.mContext = mMockContext;
         ArrayList<String> mccMncs = new ArrayList<>();
@@ -711,9 +728,4 @@ public class OpportunisticNetworkServiceTest extends ONSBaseTest {
         assertEquals(enable, iOpportunisticNetworkService.isEnabled(pkgForDebug));
     }
 
-    private Handler getOnsHandler() throws Exception {
-        Field handlerField = OpportunisticNetworkService.class.getDeclaredField("mHandler");
-        handlerField.setAccessible(true);
-        return (Handler) handlerField.get(mOpportunisticNetworkService);
-    }
 }

@@ -14,7 +14,9 @@
  * limitations under the License.
  */
 
-package com.android.ons;
+package com.android.internal.telephony.ons;
+
+import static org.junit.Assert.fail;
 
 import android.content.Context;
 import android.content.Intent;

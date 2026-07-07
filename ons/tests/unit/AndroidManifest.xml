@@ -14,3 +14,19 @@
     limitations under the License.
 -->
 
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.android.internal.telephony.ons.tests"
+    android:sharedUserId="android.uid.phone">
+
+    <uses-sdk android:minSdkVersion="37" android:targetSdkVersion="37" />
+
+
+    <application android:debuggable="true">
+        <uses-library android:name="android.test.runner" />
+    </application>
+
+    <instrumentation android:name="androidx.test.runner.AndroidJUnitRunner"
+        android:targetPackage="com.android.internal.telephony.ons.tests"
+        android:label="Tests for ONS">
+    </instrumentation>
+</manifest>

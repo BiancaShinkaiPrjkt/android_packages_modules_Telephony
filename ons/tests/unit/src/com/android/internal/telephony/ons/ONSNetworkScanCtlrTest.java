@@ -13,17 +13,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License
  */
-package com.android.ons;
+package com.android.internal.telephony.ons;
 
+import static com.android.internal.telephony.ons.ONSTestUtils.*;
 import static org.junit.Assert.*;
-import static org.junit.Assert.assertFalse;
 import static org.mockito.Mockito.*;
 
 import android.os.Looper;
 import android.telephony.AccessNetworkConstants;
 import android.telephony.AvailableNetworkInfo;
-import android.telephony.CellIdentityLte;
-import android.telephony.CellIdentityNr;
 import android.telephony.CellInfo;
 import android.telephony.CellInfoLte;
 import android.telephony.CellInfoNr;
@@ -38,7 +36,6 @@ import org.junit.Test;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 
 public class ONSNetworkScanCtlrTest extends ONSBaseTest {
@@ -50,24 +47,7 @@ public class ONSNetworkScanCtlrTest extends ONSBaseTest {
     private Looper mLooper;
 
     private static final int SEARCH_PERIODICITY = 60;
-    private static final SubscriptionInfo TEST_SUBSCRIPTION_INFO = new SubscriptionInfo.Builder()
-            .setId(1)
-            .setIccId("")
-            .setSimSlotIndex(1)
-            .setDisplayName(null)
-            .setCarrierName(null)
-            .setDisplayNameSource(0)
-            .setIconTint(0)
-            .setNumber(null)
-            .setDataRoaming(0)
-            .setIcon(null)
-            .setMcc("310")
-            .setMnc("210")
-            .setCountryIso(null)
-            .setEmbedded(false)
-            .setNativeAccessRules(null)
-            .setCardString(null)
-            .build();
+    private static SubscriptionInfo mTestSubscriptionInfo;
     private static final RadioAccessSpecifier TEST_5G_RAS = new RadioAccessSpecifier(
             AccessNetworkConstants.AccessNetworkType.NGRAN,
             new int[] {AccessNetworkConstants.NgranBands.BAND_71},
@@ -90,9 +70,10 @@ public class ONSNetworkScanCtlrTest extends ONSBaseTest {
     @Before
     public void setUp() throws Exception {
         super.setUp("ONSTest");
+        mTestSubscriptionInfo = createMockSubInfo(1, 1, "310", "210", false, false, 0, 0);
         mLooper = null;
-        mNetworkScan = new NetworkScan(1, 1);
-        doReturn(mNetworkScan).when(mMockTelephonyManager).requestNetworkScan(any(), any());
+        mNetworkScan = mock(NetworkScan.class);
+        doReturn(mNetworkScan).when(mMockTelephonyManager).requestNetworkScan(any(), any(), any());
     }
 
     @After
@@ -101,7 +82,6 @@ public class ONSNetworkScanCtlrTest extends ONSBaseTest {
             mLooper.quit();
             mLooper.getThread().join();
         }
-        super.tearDown();
     }
 
     @Test
@@ -113,9 +93,7 @@ public class ONSNetworkScanCtlrTest extends ONSBaseTest {
         List<AvailableNetworkInfo> availableNetworkInfos = new ArrayList<AvailableNetworkInfo>();
         availableNetworkInfos.add(availableNetworkInfo);
         List<CellInfo> expectedResults = new ArrayList<CellInfo>();
-        CellIdentityLte cellIdentityLte = new CellIdentityLte(310, 210, 1, 1, 1);
-        CellInfoLte cellInfoLte = new CellInfoLte();
-        cellInfoLte.setCellIdentity(cellIdentityLte);
+        CellInfoLte cellInfoLte = createMockCellInfoLte("310", "210", 1, 1, 1);
         expectedResults.add((CellInfo)cellInfoLte);
 
         initONSNetworkScanCtrl();
@@ -130,9 +108,7 @@ public class ONSNetworkScanCtlrTest extends ONSBaseTest {
     @Test
     public void testStartFastNetworkScanFail() {
         List<CellInfo> expectedResults = new ArrayList<CellInfo>();
-        CellIdentityLte cellIdentityLte = new CellIdentityLte(310, 210, 1, 1, 1);
-        CellInfoLte cellInfoLte = new CellInfoLte();
-        cellInfoLte.setCellIdentity(cellIdentityLte);
+        CellInfoLte cellInfoLte = createMockCellInfoLte("310", "210", 1, 1, 1);
         expectedResults.add((CellInfo)cellInfoLte);
         ArrayList<String> mccMncs = new ArrayList<>();
         mccMncs.add("310210");
@@ -154,9 +130,7 @@ public class ONSNetworkScanCtlrTest extends ONSBaseTest {
     @Test
     public void testStartFastNetworkScanWithMultipleNetworks() {
         List<CellInfo> expectedResults = new ArrayList<CellInfo>();
-        CellIdentityLte cellIdentityLte = new CellIdentityLte(310, 210, 1, 1, 1);
-        CellInfoLte cellInfoLte = new CellInfoLte();
-        cellInfoLte.setCellIdentity(cellIdentityLte);
+        CellInfoLte cellInfoLte = createMockCellInfoLte("310", "210", 1, 1, 1);
         expectedResults.add((CellInfo)cellInfoLte);
         ArrayList<String> mccMncs = new ArrayList<>();
         mccMncs.add("310210");
@@ -178,9 +152,7 @@ public class ONSNetworkScanCtlrTest extends ONSBaseTest {
     @Test
     public void testStopNetworkScan() {
         List<CellInfo> expectedResults = new ArrayList<CellInfo>();
-        CellIdentityLte cellIdentityLte = new CellIdentityLte(310, 210, 1, 1, 1);
-        CellInfoLte cellInfoLte = new CellInfoLte();
-        cellInfoLte.setCellIdentity(cellIdentityLte);
+        CellInfoLte cellInfoLte = createMockCellInfoLte("310", "210", 1, 1, 1);
         expectedResults.add((CellInfo)cellInfoLte);
         ArrayList<String> mccMncs = new ArrayList<>();
         mccMncs.add("310210");
@@ -333,7 +305,7 @@ public class ONSNetworkScanCtlrTest extends ONSBaseTest {
 
     private NetworkScanRequest createNetworkScanRequest(ArrayList<RadioAccessSpecifier> ras) {
         AvailableNetworkInfo availableNetworkInfo =
-                new AvailableNetworkInfo.Builder(TEST_SUBSCRIPTION_INFO.getSubscriptionId())
+                new AvailableNetworkInfo.Builder(mTestSubscriptionInfo.getSubscriptionId())
                         .setPriority(AvailableNetworkInfo.PRIORITY_LOW)
                         .setMccMncs(new ArrayList<>(Arrays.asList("310210")))
                         .setRadioAccessSpecifiers(ras)
@@ -383,10 +355,7 @@ public class ONSNetworkScanCtlrTest extends ONSBaseTest {
     public void testGetMncMccFromCellInfoNr() {
         initONSNetworkScanCtrl();
 
-        CellIdentityNr cellIdentityNr = new CellIdentityNr(0, 0, 0, new int[]{0}, "111", "222", 0,
-                "", "",  Collections.emptyList());
-
-        CellInfoNr cellinfoNr = new CellInfoNr(0, true, 0, cellIdentityNr, null);
+        CellInfoNr cellinfoNr = createMockCellInfoNr("111", "222", 0, 0, 0);
 
         assertEquals(mONSNetworkScanCtlr.getMccMnc(cellinfoNr), "111222");
     }

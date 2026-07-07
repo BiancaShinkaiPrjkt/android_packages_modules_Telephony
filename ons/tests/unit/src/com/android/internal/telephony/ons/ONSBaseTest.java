@@ -13,21 +13,19 @@
  * See the License for the specific language governing permissions and
  * limitations under the License
  */
-package com.android.ons;
+package com.android.internal.telephony.ons;
 
 import android.content.Context;
 import android.telephony.SubscriptionManager;
 import android.telephony.TelephonyManager;
-import android.test.AndroidTestCase;
+import android.util.Log;
 
 import androidx.test.InstrumentationRegistry;
-
-import com.android.telephony.Rlog;
 
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
-public abstract class ONSBaseTest extends AndroidTestCase {
+public abstract class ONSBaseTest {
     protected TelephonyManager mTelephonyManager;
     @Mock
     protected SubscriptionManager mSubscriptionManager;
@@ -37,6 +35,7 @@ public abstract class ONSBaseTest extends AndroidTestCase {
     protected boolean mReady  = false;
     private Object mLock = new Object();
     private static final int MAX_INIT_WAIT_MS = 5000; // 5 seconds
+    protected static final int INVALID_PORT_INDEX = -1;
     private static final String TAG = "ONSBaseTest";
 
     protected void waitUntilReady() {
@@ -52,7 +51,7 @@ public abstract class ONSBaseTest extends AndroidTestCase {
                 }
 
                 if (!mReady) {
-                    Rlog.d(TAG, "ONS tests failed to set ready state");
+                    Log.d(TAG, "ONS tests failed to set ready state");
                 }
             }
         }
@@ -67,7 +66,7 @@ public abstract class ONSBaseTest extends AndroidTestCase {
 
     protected void setUp(String tag) throws Exception {
         mContext = InstrumentationRegistry.getTargetContext();
-        mTelephonyManager = (TelephonyManager) mContext.getSystemService(Context.TELEPHONY_SERVICE);
+        mTelephonyManager = mContext.getSystemService(TelephonyManager.class);
         MockitoAnnotations.initMocks(this);
         setReady(false);
     }

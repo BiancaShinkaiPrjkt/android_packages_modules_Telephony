@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package com.android.ons;
+package com.android.internal.telephony.ons;
 
 import static android.telephony.AvailableNetworkInfo.PRIORITY_HIGH;
 import static android.telephony.AvailableNetworkInfo.PRIORITY_LOW;
@@ -32,9 +32,12 @@ import android.os.Looper;
 import android.os.Message;
 import android.os.RemoteException;
 import android.telephony.AvailableNetworkInfo;
+import android.telephony.CellIdentityLte;
+import android.telephony.CellIdentityNr;
 import android.telephony.CellInfo;
 import android.telephony.CellInfoLte;
 import android.telephony.CellInfoNr;
+import android.telephony.CellSignalStrength;
 import android.telephony.SignalStrength;
 import android.telephony.SubscriptionInfo;
 import android.telephony.SubscriptionManager;
@@ -43,13 +46,10 @@ import android.telephony.UiccCardInfo;
 import android.telephony.UiccPortInfo;
 import android.telephony.euicc.EuiccManager;
 import android.text.TextUtils;
-import android.util.IndentingPrintWriter;
 import android.util.Log;
 
 import com.android.internal.annotations.GuardedBy;
 import com.android.internal.annotations.VisibleForTesting;
-import com.android.internal.telephony.ISetOpportunisticDataCallback;
-import com.android.internal.telephony.IUpdateAvailableNetworksCallback;
 import com.android.internal.telephony.flags.Flags;
 
 import java.io.FileDescriptor;
@@ -77,6 +77,7 @@ public class ONSProfileSelector {
 
     private static final int INVALID_SEQUENCE_ID = -1;
     private static final int START_SEQUENCE_ID = 1;
+    private static final int INVALID_PORT_INDEX = -1;
 
     /** Message to indicate profile update */
     private static final int MSG_PROFILE_UPDATE = 1;
@@ -203,7 +204,7 @@ public class ONSProfileSelector {
 
                 private void handleNetworkScanResult(int subId) {
                     // if subscription is already active, just enable modem
-                    if (mSubscriptionManager.isActiveSubId(subId)) {
+                    if (mSubscriptionManager.isActiveSubscriptionId(subId)) {
                         if (enableModem(subId, true)) {
                             sendUpdateNetworksCallbackHelper(mNetworkScanCallback,
                                 TelephonyManager.UPDATE_AVAILABLE_NETWORKS_SUCCESS);
@@ -295,7 +296,7 @@ public class ONSProfileSelector {
         if (cellInfo != null) {
             return cellInfo.getCellSignalStrength().getLevel();
         } else {
-            return SignalStrength.SIGNAL_STRENGTH_NONE_OR_UNKNOWN;
+            return CellSignalStrength.SIGNAL_STRENGTH_NONE_OR_UNKNOWN;
         }
     }
 
@@ -303,10 +304,10 @@ public class ONSProfileSelector {
     protected String getMcc(CellInfo cellInfo) {
         String mcc = "";
         if (cellInfo instanceof CellInfoLte) {
-            mcc = ((CellInfoLte) cellInfo).getCellIdentity().getMccString();
+            mcc = ((CellIdentityLte) ((CellInfoLte) cellInfo).getCellIdentity()).getMccString();
         }
         else if (cellInfo instanceof CellInfoNr) {
-            mcc = ((CellInfoNr) cellInfo).getCellIdentity().getMccString();
+            mcc = ((CellIdentityNr) ((CellInfoNr) cellInfo).getCellIdentity()).getMccString();
         }
 
         return mcc;
@@ -316,10 +317,10 @@ public class ONSProfileSelector {
     protected String getMnc(CellInfo cellInfo) {
         String mnc = "";
         if (cellInfo instanceof CellInfoLte) {
-            mnc = ((CellInfoLte) cellInfo).getCellIdentity().getMncString();
+            mnc = ((CellIdentityLte) ((CellInfoLte) cellInfo).getCellIdentity()).getMncString();
         }
         else if (cellInfo instanceof CellInfoNr) {
-            mnc = ((CellInfoNr) cellInfo).getCellIdentity().getMncString();
+            mnc = ((CellIdentityNr) ((CellInfoNr) cellInfo).getCellIdentity()).getMncString();
         }
 
         return mnc;
@@ -412,7 +413,7 @@ public class ONSProfileSelector {
         mSubId = subId;
         PendingIntent replyIntent = PendingIntent.getService(mContext,
                 1, callbackIntent, PendingIntent.FLAG_ONE_SHOT | PendingIntent.FLAG_IMMUTABLE);
-        if (availableSIMPortIndex == TelephonyManager.INVALID_PORT_INDEX) {
+        if (availableSIMPortIndex == INVALID_PORT_INDEX) {
             sendUpdateNetworksCallbackHelper(mNetworkScanCallback,
                     TelephonyManager.UPDATE_AVAILABLE_NETWORKS_SIM_PORT_NOT_AVAILABLE);
             return;
@@ -462,7 +463,7 @@ public class ONSProfileSelector {
         }
 
         logDebug("[getAvailableESIMPortIndex] No Port is available.");
-        return TelephonyManager.INVALID_PORT_INDEX;
+        return INVALID_PORT_INDEX;
     }
 
     void onSubSwitchComplete(Intent intent) {
@@ -589,7 +590,7 @@ public class ONSProfileSelector {
         // Check if ports are available on the embedded slot
         int availSIMPortIndex = getAvailableESIMPortIndex();
         if (!Flags.enableIsPrivateNetworkApi()
-                && availSIMPortIndex == TelephonyManager.INVALID_PORT_INDEX) {
+                && availSIMPortIndex == INVALID_PORT_INDEX) {
             logDebug("SIM port not available.");
             sendUpdateNetworksCallbackHelper(callbackStub,
                     TelephonyManager.UPDATE_AVAILABLE_NETWORKS_SIM_PORT_NOT_AVAILABLE);
@@ -622,7 +623,7 @@ public class ONSProfileSelector {
                     && ((filteredAvailableNetworks.getFirst().getMccMncs() == null)
                     || (filteredAvailableNetworks.getFirst().getMccMncs().isEmpty()))) {
                 // if subscription is not active, activate the sub
-                if (!mSubscriptionManager.isActiveSubId(
+                if (!mSubscriptionManager.isActiveSubscriptionId(
                         filteredAvailableNetworks.getFirst().getSubId())) {
                     mNetworkScanCallback = callbackStub;
                     if (mNetworkScanCallback instanceof LoggingUpdateNetworksCallback) {
@@ -701,7 +702,7 @@ public class ONSProfileSelector {
 
     private int getActiveOpportunisticSubId() {
         List<SubscriptionInfo> subscriptionInfos =
-            mSubscriptionManager.getActiveSubscriptionInfoList(false);
+            mSubscriptionManager.getCompleteActiveSubscriptionInfoList();
         if (subscriptionInfos == null) {
             return SubscriptionManager.INVALID_SUBSCRIPTION_ID;
         }
@@ -868,7 +869,8 @@ public class ONSProfileSelector {
     private void executeSelectProfileForData(int subId, boolean needValidation,
             ISetOpportunisticDataCallback callback) {
         if ((subId == SubscriptionManager.DEFAULT_SUBSCRIPTION_ID)
-                || (isOpportunisticSub(subId) && mSubscriptionManager.isActiveSubId(subId))) {
+                || (isOpportunisticSub(subId)
+                        && mSubscriptionManager.isActiveSubscriptionId(subId))) {
             try {
                 mSubscriptionManager.setPreferredDataSubscriptionId(subId, needValidation,
                         mHandler::post, result -> sendSetOpptCallbackHelper(callback, result));
@@ -1032,7 +1034,7 @@ public class ONSProfileSelector {
      */
     public void dump(@NonNull FileDescriptor fd, @NonNull PrintWriter printWriter,
             @NonNull String[] args) {
-        IndentingPrintWriter pw = new IndentingPrintWriter(printWriter, "  ");
+        LocalIndentingPrintWriter pw = new LocalIndentingPrintWriter(printWriter, "  ");
         pw.println(TAG + ":");
         pw.println("  subId: " + mSubId);
         pw.println("  mCurrentDataSubId: " + mCurrentDataSubId);
@@ -1217,6 +1219,57 @@ public class ONSProfileSelector {
                     log("RemoteException triggering client callback: " + exception);
                 }
             }
+        }
+    }
+
+    private static class LocalIndentingPrintWriter {
+        private final PrintWriter mWriter;
+        private final String mIndentString;
+        private int mIndentLevel = 0;
+        private boolean mEmptyLine = true;
+
+        LocalIndentingPrintWriter(PrintWriter writer, String indentString) {
+            mWriter = writer;
+            mIndentString = indentString;
+        }
+
+        void increaseIndent() {
+            mIndentLevel++;
+        }
+
+        void decreaseIndent() {
+            if (mIndentLevel > 0) mIndentLevel--;
+        }
+
+        private void writeIndent() {
+            if (mEmptyLine) {
+                for (int i = 0; i < mIndentLevel; i++) {
+                    mWriter.print(mIndentString);
+                }
+                mEmptyLine = false;
+            }
+        }
+
+        void print(String s) {
+            writeIndent();
+            mWriter.print(s);
+        }
+
+        void println(String s) {
+            writeIndent();
+            mWriter.println(s);
+            mEmptyLine = true;
+        }
+
+        void println(Object x) {
+            writeIndent();
+            mWriter.println(x);
+            mEmptyLine = true;
+        }
+
+        void println() {
+            mWriter.println();
+            mEmptyLine = true;
         }
     }
 }
