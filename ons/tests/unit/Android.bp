@@ -11,3 +11,35 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
+
+package {
+    default_team: "trendy_team_fwk_telephony",
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+android_test {
+    name: "ONSModuleTests",
+    team: "trendy_team_fwk_telephony",
+    certificate: "platform",
+    srcs: ["src/**/*.java"],
+    static_libs: [
+        "androidx.test.rules",
+        "mockito-target-extended-minus-junit4",
+        "platform-test-annotations",
+        "flag-junit",
+        "platform-compat-test-rules",
+        "telephony_flags_core_java_lib",
+        "ons-lib",
+    ],
+    jni_libs: [
+        "libdexmakerjvmtiagent",
+        "libstaticjvmtiagent",
+    ],
+    sdk_version: "module_current",
+    min_sdk_version: "36",
+    // Tag this module as an mts test artifact
+    test_suites: [
+        "general-tests",
+        "mts-telephonycore",
+    ],
+}

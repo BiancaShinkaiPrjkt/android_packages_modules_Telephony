@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License
  */
-package com.android.ons;
+package com.android.internal.telephony.ons;
 
 import static android.telephony.AvailableNetworkInfo.PRIORITY_HIGH;
 import static android.telephony.AvailableNetworkInfo.PRIORITY_MED;
@@ -33,15 +33,10 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.os.HandlerThread;
-import android.os.IBinder;
-import android.os.ServiceManager;
 import android.platform.test.annotations.EnableFlags;
 import android.platform.test.flag.junit.SetFlagsRule;
 import android.telephony.AvailableNetworkInfo;
-import android.telephony.CellIdentityLte;
-import android.telephony.CellIdentityNr;
 import android.telephony.CellInfo;
-import android.telephony.CellInfoLte;
 import android.telephony.CellInfoNr;
 import android.telephony.SubscriptionInfo;
 import android.telephony.SubscriptionManager;
@@ -53,9 +48,8 @@ import android.util.Log;
 
 import androidx.test.runner.AndroidJUnit4;
 
-import com.android.internal.telephony.ISetOpportunisticDataCallback;
-import com.android.internal.telephony.ISub;
-import com.android.internal.telephony.IUpdateAvailableNetworksCallback;
+import static com.android.internal.telephony.ons.ONSTestUtils.*;
+
 import com.android.internal.telephony.flags.Flags;
 
 import org.junit.After;
@@ -70,9 +64,7 @@ import org.mockito.stubbing.Answer;
 
 import java.lang.reflect.Field;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.function.Consumer;
 
 @RunWith(AndroidJUnit4.class)
@@ -89,10 +81,7 @@ public class ONSProfileSelectorTest extends ONSBaseTest {
     ONSNetworkScanCtlr mONSNetworkScanCtlr;
     @Mock
     TelephonyManager mSubscriptionBoundTelephonyManager;
-    @Mock
-    ISub mISubMock;
-    @Mock
-    IBinder mISubBinderMock;
+
     @Mock
     SubscriptionInfo mSubInfo;
     private static final String TAG = "ONSProfileSelectorTest";
@@ -168,30 +157,16 @@ public class ONSProfileSelectorTest extends ONSBaseTest {
         }
     }
 
-    private void addISubService() throws Exception {
-        Field field = ServiceManager.class.getDeclaredField("sCache");
-        field.setAccessible(true);
-        ((Map<String, IBinder>)field.get(null)).put("isub", mISubBinderMock);
-        doReturn(mISubMock).when(mISubBinderMock).queryLocalInterface(any());
-    }
 
-    private void removeISubService() throws Exception {
-        Field field = ServiceManager.class.getDeclaredField("sCache");
-        field.setAccessible(true);
-        ((Map<String, IBinder>)field.get(null)).remove("isub");
-    }
 
     @Before
     public void setUp() throws Exception {
         super.setUp("ONSTest");
         MockitoAnnotations.initMocks(this);
-        addISubService();
     }
 
     @After
     public void tearDown() throws Exception {
-        removeISubService();
-        super.tearDown();
     }
 
     private void initONSProfileSelector() {
@@ -239,7 +214,7 @@ public class ONSProfileSelectorTest extends ONSBaseTest {
                         List.of(
                                 new AvailableNetworkInfo(
                                         1, PRIORITY_HIGH, mccMncs, new ArrayList<Integer>())));
-        addUiccCardInfo(List.of(new UiccPortInfo("", 1, 1, false)));
+        addUiccCardInfo(List.of(createMockPortInfo("", 1, 1, false)));
         addOppSubscriptions(List.of());
         doReturn(true).when(mONSNetworkScanCtlr).startFastNetworkScan(any());
         initONSProfileSelector();
@@ -261,27 +236,9 @@ public class ONSProfileSelectorTest extends ONSBaseTest {
     public void testStartProfileSelectionSuccess() {
         int subId = 5;
         SubscriptionInfo subscriptionInfo1 =
-                new SubscriptionInfo.Builder()
-                        .setId(subId)
-                        .setSimSlotIndex(1)
-                        .setMcc("310")
-                        .setMnc("210")
-                        .setEmbedded(true)
-                        .setOpportunistic(true)
-                        .setCarrierId(1)
-                        .setPortIndex(1)
-                        .build();
+                createMockSubInfo(subId, 1, "310", "210", true, true, 1, 1);
         SubscriptionInfo subscriptionInfo2 =
-                new SubscriptionInfo.Builder()
-                        .setId(6)
-                        .setSimSlotIndex(1)
-                        .setMcc("310")
-                        .setMnc("211")
-                        .setEmbedded(true)
-                        .setOpportunistic(false)
-                        .setCarrierId(1)
-                        .setPortIndex(0)
-                        .build();
+                createMockSubInfo(6, 1, "310", "211", true, false, 1, 0);
         addActiveSubscriptions(List.of(subscriptionInfo1, subscriptionInfo2));
         addOppSubscriptions(List.of(subscriptionInfo1));
         ArrayList<CellInfo> results = new ArrayList<>(List.of(createCellInfoLte(310, 210)));
@@ -311,20 +268,18 @@ public class ONSProfileSelectorTest extends ONSBaseTest {
     }
 
     private CellInfo createCellInfoLte(int mcc, int mnc) {
-        CellInfoLte cellInfo = new CellInfoLte();
-        cellInfo.setCellIdentity(
-                new CellIdentityLte(mcc, mnc, 1 /* ci */, 1 /* pci */, 1 /* tac */));
-        return cellInfo;
+        return createMockCellInfoLte(String.valueOf(mcc), String.valueOf(mnc), 1, 1, 1);
     }
 
     private void addActiveSubscriptions(List<SubscriptionInfo> subInfos) {
-        doReturn(subInfos).when(mSubscriptionManager).getActiveSubscriptionInfoList(anyBoolean());
+        doReturn(subInfos).when(mSubscriptionManager).getActiveSubscriptionInfoList();
         doReturn(subInfos).when(mSubscriptionManager).getCompleteActiveSubscriptionInfoList();
         subInfos.forEach(
                 subInfo -> {
                     int subId = subInfo.getSubscriptionId();
                     int slotIndex = subInfo.getSimSlotIndex();
-                    doReturn(true).when(mSubscriptionManager).isActiveSubId(subId);
+                    doReturn(true).when(mSubscriptionManager).isActiveSubscriptionId(subId);
+                    doReturn(true).when(mSubscriptionManager).isActiveSubscriptionId(subId);
                     doReturn(subInfo).when(mSubscriptionManager).getActiveSubscriptionInfo(subId);
                     doReturn(true)
                             .when(mSubscriptionBoundTelephonyManager)
@@ -337,41 +292,25 @@ public class ONSProfileSelectorTest extends ONSBaseTest {
     }
 
     private void addUiccCardInfo(List<UiccPortInfo> portInfoList) {
-        UiccCardInfo cardInfo = new UiccCardInfo(true, 1, "", 0, false, true, portInfoList);
+        UiccCardInfo cardInfo = createMockCardInfo(true, 1, "", 0, false, true, portInfoList);
         doReturn(List.of(cardInfo)).when(mMockTelephonyManager).getUiccCardsInfo();
         doReturn(mMockEuiccManager).when(mMockEuiccManager).createForCardId(1);
 
         portInfoList.forEach(
-                portInfo ->
+                portInfo -> {
+                        int portIndex = portInfo.getPortIndex();
                         doReturn(true)
                                 .when(mMockEuiccManager)
-                                .isSimPortAvailable(portInfo.getPortIndex()));
+                                .isSimPortAvailable(portIndex);
+                });
     }
 
     @Test
     public void testStartProfileSelectionWithDifferentPrioritySubInfo() {
         SubscriptionInfo subscriptionInfo =
-                new SubscriptionInfo.Builder()
-                        .setId(5)
-                        .setSimSlotIndex(1)
-                        .setMcc("310")
-                        .setMnc("210")
-                        .setEmbedded(true)
-                        .setOpportunistic(true)
-                        .setCarrierId(1)
-                        .setPortIndex(0)
-                        .build();
+                createMockSubInfo(5, 1, "310", "210", true, true, 1, 0);
         SubscriptionInfo subscriptionInfo_2 =
-                new SubscriptionInfo.Builder()
-                        .setId(8)
-                        .setSimSlotIndex(1)
-                        .setMcc("311")
-                        .setMnc("480")
-                        .setEmbedded(true)
-                        .setOpportunistic(true)
-                        .setCarrierId(1)
-                        .setPortIndex(1)
-                        .build();
+                createMockSubInfo(8, 1, "311", "480", true, true, 1, 1);
         ArrayList<CellInfo> results =
                 new ArrayList<>(List.of(createCellInfoLte(310, 210), createCellInfoLte(311, 480)));
         ArrayList<AvailableNetworkInfo> availableNetworkInfos =
@@ -416,29 +355,11 @@ public class ONSProfileSelectorTest extends ONSBaseTest {
                                         new ArrayList<Integer>())));
         addActiveSubscriptions(
                 List.of(
-                        new SubscriptionInfo.Builder()
-                                .setId(5)
-                                .setSimSlotIndex(1)
-                                .setMcc("310")
-                                .setMnc("210")
-                                .setEmbedded(true)
-                                .setOpportunistic(false)
-                                .setCarrierId(1839)
-                                .setPortIndex(1)
-                                .build(),
-                        new SubscriptionInfo.Builder()
-                                .setId(6)
-                                .setSimSlotIndex(1)
-                                .setMcc("310")
-                                .setMnc("211")
-                                .setEmbedded(true)
-                                .setOpportunistic(true)
-                                .setCarrierId(1839)
-                                .setPortIndex(2)
-                                .build()));
+                        createMockSubInfo(5, 1, "310", "210", true, false, 1839, 1),
+                        createMockSubInfo(6, 1, "310", "211", true, true, 1839, 2)));
         addOppSubscriptions(List.of());
         addUiccCardInfo(
-                List.of(new UiccPortInfo("1", 0, 0, false), new UiccPortInfo("2", 1, 1, true)));
+                List.of(createMockPortInfo("1", 0, 0, false), createMockPortInfo("2", 1, 1, true)));
         initONSProfileSelector();
 
         runUntilReady(
@@ -473,12 +394,7 @@ public class ONSProfileSelectorTest extends ONSBaseTest {
     public void testSelectProfileForDataWithInActiveSub() {
         addActiveSubscriptions(
                 List.of(
-                        new SubscriptionInfo.Builder()
-                                .setId(5)
-                                .setSimSlotIndex(1)
-                                .setMcc("310")
-                                .setMnc("210")
-                                .build()));
+                        createMockSubInfo(5, 1, "310", "210", false, false, 0, 0)));
         addOppSubscriptions(List.of());
         initONSProfileSelector();
 
@@ -495,12 +411,7 @@ public class ONSProfileSelectorTest extends ONSBaseTest {
     @Test
     public void testselectProfileForDataWithInvalidSubId() {
         SubscriptionInfo subscriptionInfo =
-                new SubscriptionInfo.Builder()
-                        .setId(5)
-                        .setSimSlotIndex(1)
-                        .setMcc("310")
-                        .setMnc("210")
-                        .build();
+                createMockSubInfo(5, 1, "310", "210", false, false, 0, 0);
         addActiveSubscriptions(List.of(subscriptionInfo));
         addOppSubscriptions(List.of(subscriptionInfo));
         initONSProfileSelector();
@@ -521,12 +432,7 @@ public class ONSProfileSelectorTest extends ONSBaseTest {
     @Test
     public void testselectProfileForDataWithValidSub() {
         SubscriptionInfo subscriptionInfo =
-                new SubscriptionInfo.Builder()
-                        .setId(5)
-                        .setSimSlotIndex(1)
-                        .setMcc("310")
-                        .setMnc("210")
-                        .build();
+                createMockSubInfo(5, 1, "310", "210", false, false, 0, 0);
         addActiveSubscriptions(List.of(subscriptionInfo));
         addOppSubscriptions(List.of(subscriptionInfo));
         initONSProfileSelector();
@@ -558,6 +464,12 @@ public class ONSProfileSelectorTest extends ONSBaseTest {
                 .getSystemService(Context.TELEPHONY_SERVICE);
         doReturn(mMockEuiccManager).when(mockContext)
                 .getSystemService(Context.EUICC_SERVICE);
+        doReturn(mSubscriptionManager).when(mockContext)
+                .getSystemService(SubscriptionManager.class);
+        doReturn(mMockTelephonyManager).when(mockContext)
+                .getSystemService(TelephonyManager.class);
+        doReturn(mMockEuiccManager).when(mockContext)
+                .getSystemService(EuiccManager.class);
         doReturn(mSubscriptionBoundTelephonyManager).when(mMockTelephonyManager)
                 .createForSubscriptionId(anyInt());
         doReturn(PackageManager.PERMISSION_GRANTED)
@@ -565,12 +477,7 @@ public class ONSProfileSelectorTest extends ONSBaseTest {
                         android.Manifest.permission.MODIFY_PHONE_STATE);
 
         SubscriptionInfo subscriptionInfo =
-                new SubscriptionInfo.Builder()
-                        .setId(5)
-                        .setSimSlotIndex(1)
-                        .setMcc("310")
-                        .setMnc("210")
-                        .build();
+                createMockSubInfo(5, 1, "310", "210", false, true, 0, 0);
         addActiveSubscriptions(List.of(subscriptionInfo));
         addOppSubscriptions(List.of(subscriptionInfo));
         initONSProfileSelector(mockContext);
@@ -602,6 +509,12 @@ public class ONSProfileSelectorTest extends ONSBaseTest {
                 .getSystemService(Context.TELEPHONY_SERVICE);
         doReturn(mMockEuiccManager).when(mockContext)
                 .getSystemService(Context.EUICC_SERVICE);
+        doReturn(mSubscriptionManager).when(mockContext)
+                .getSystemService(SubscriptionManager.class);
+        doReturn(mMockTelephonyManager).when(mockContext)
+                .getSystemService(TelephonyManager.class);
+        doReturn(mMockEuiccManager).when(mockContext)
+                .getSystemService(EuiccManager.class);
         doReturn(mSubscriptionBoundTelephonyManager).when(mMockTelephonyManager)
                 .createForSubscriptionId(anyInt());
         doReturn(PackageManager.PERMISSION_DENIED)
@@ -609,12 +522,7 @@ public class ONSProfileSelectorTest extends ONSBaseTest {
                         android.Manifest.permission.MODIFY_PHONE_STATE);
 
         SubscriptionInfo subscriptionInfo =
-                new SubscriptionInfo.Builder()
-                        .setId(5)
-                        .setSimSlotIndex(1)
-                        .setMcc("310")
-                        .setMnc("210")
-                        .build();
+                createMockSubInfo(5, 1, "310", "210", false, true, 0, 0);
         addActiveSubscriptions(List.of(subscriptionInfo));
         addOppSubscriptions(List.of(subscriptionInfo));
         initONSProfileSelector(mockContext);
@@ -633,27 +541,9 @@ public class ONSProfileSelectorTest extends ONSBaseTest {
     @Test
     public void testStartProfileSelectionSuccessWithSameArgumentsAgain() {
         SubscriptionInfo subscriptionInfo1 =
-                new SubscriptionInfo.Builder()
-                        .setId(5)
-                        .setSimSlotIndex(1)
-                        .setMcc("310")
-                        .setMnc("210")
-                        .setEmbedded(true)
-                        .setOpportunistic(true)
-                        .setCarrierId(1)
-                        .setPortIndex(0)
-                        .build();
+                createMockSubInfo(5, 1, "310", "210", true, true, 1, 0);
         SubscriptionInfo subscriptionInfo2 =
-                new SubscriptionInfo.Builder()
-                        .setId(6)
-                        .setSimSlotIndex(1)
-                        .setMcc("310")
-                        .setMnc("210")
-                        .setEmbedded(true)
-                        .setOpportunistic(false)
-                        .setCarrierId(1)
-                        .setPortIndex(0)
-                        .build();
+                createMockSubInfo(6, 1, "310", "210", true, false, 1, 0);
         addActiveSubscriptions(List.of(subscriptionInfo1, subscriptionInfo2));
         addOppSubscriptions(List.of(subscriptionInfo1));
         ArrayList<CellInfo> results = new ArrayList<>(List.of(createCellInfoLte(310, 210)));
@@ -819,9 +709,10 @@ public class ONSProfileSelectorTest extends ONSBaseTest {
                         new AvailableNetworkInfo(5, PRIORITY_HIGH, List.of("310210"), List.of())));
         availableNetworksField.set(mONSProfileSelector, availableNetworkInfos);
 
-        doReturn(true).when(mSubscriptionManager).isActiveSubId(5);
-        doReturn(new SubscriptionInfo.Builder().setId(5).setSimSlotIndex(1).build())
-            .when(mSubscriptionManager).getActiveSubscriptionInfo(5);
+        doReturn(true).when(mSubscriptionManager).isActiveSubscriptionId(5);
+        doReturn(true).when(mSubscriptionManager).isActiveSubscriptionId(5);
+        doReturn(createMockSubInfo(5, 1, null, null, false, false, 0, 0))
+                .when(mSubscriptionManager).getActiveSubscriptionInfo(5);
         doReturn(true).when(mSubscriptionBoundTelephonyManager)
                 .enableModemForSlot(anyInt(), anyBoolean());
 
@@ -848,15 +739,7 @@ public class ONSProfileSelectorTest extends ONSBaseTest {
     @Test
     public void testStopProfileSelectionWithPreferredDataOnSame() {
         SubscriptionInfo subscriptionInfo =
-                new SubscriptionInfo.Builder()
-                        .setId(5)
-                        .setSimSlotIndex(1)
-                        .setMcc("310")
-                        .setMnc("210")
-                        .setEmbedded(true)
-                        .setOpportunistic(true)
-                        .setCarrierId(0)
-                        .build();
+                createMockSubInfo(5, 1, "310", "210", true, true, 0, 0);
         addActiveSubscriptions(List.of(subscriptionInfo));
         addOppSubscriptions(List.of(subscriptionInfo));
         doReturn(5).when(mSubscriptionManager).getPreferredDataSubscriptionId();
@@ -880,15 +763,7 @@ public class ONSProfileSelectorTest extends ONSBaseTest {
     @Test
     public void testStopProfileSelectionWithPreferredDataOnDifferent() {
         SubscriptionInfo subscriptionInfo =
-                new SubscriptionInfo.Builder()
-                        .setId(5)
-                        .setSimSlotIndex(1)
-                        .setMcc("310")
-                        .setMnc("210")
-                        .setEmbedded(true)
-                        .setOpportunistic(true)
-                        .setCarrierId(0)
-                        .build();
+                createMockSubInfo(5, 1, "310", "210", true, true, 0, 0);
         addActiveSubscriptions(List.of(subscriptionInfo));
         addOppSubscriptions(List.of(subscriptionInfo));
         doReturn(4).when(mSubscriptionManager).getPreferredDataSubscriptionId();
@@ -908,42 +783,15 @@ public class ONSProfileSelectorTest extends ONSBaseTest {
     @Test
     public void testAvailablePortWhenTwoPrimarySIMsAreActive() {
         SubscriptionInfo oppSubInfo =
-                new SubscriptionInfo.Builder()
-                        .setId(4)
-                        .setSimSlotIndex(-1)
-                        .setMcc("110")
-                        .setMnc("210")
-                        .setEmbedded(true)
-                        .setOpportunistic(true)
-                        .setCarrierId(2839)
-                        .setPortIndex(TelephonyManager.INVALID_PORT_INDEX)
-                        .build();
+                createMockSubInfo(4, -1, "110", "210", true, true, 2839, INVALID_PORT_INDEX);
         SubscriptionInfo primarySubInfo1 =
-                new SubscriptionInfo.Builder()
-                        .setId(5)
-                        .setSimSlotIndex(0)
-                        .setMcc("310")
-                        .setMnc("210")
-                        .setEmbedded(true)
-                        .setOpportunistic(false)
-                        .setCarrierId(1839)
-                        .setPortIndex(0)
-                        .build();
+                createMockSubInfo(5, 0, "310", "210", true, false, 1839, 0);
         SubscriptionInfo primarySubInfo2 =
-                new SubscriptionInfo.Builder()
-                        .setId(6)
-                        .setSimSlotIndex(0)
-                        .setMcc("310")
-                        .setMnc("211")
-                        .setEmbedded(true)
-                        .setOpportunistic(false)
-                        .setCarrierId(1839)
-                        .setPortIndex(1)
-                        .build();
+                createMockSubInfo(6, 0, "310", "211", true, false, 1839, 1);
         addActiveSubscriptions(List.of(primarySubInfo1, primarySubInfo2));
         addOppSubscriptions(List.of(oppSubInfo));
         addUiccCardInfo(
-                List.of(new UiccPortInfo("", 0, 0, true), new UiccPortInfo("", 1, 0, true)));
+                List.of(createMockPortInfo("", 0, 0, true), createMockPortInfo("", 1, 0, true)));
         // Explicitly override the sim ports to be unavailable.
         doReturn(false).when(mMockEuiccManager).isSimPortAvailable(0);
         doReturn(false).when(mMockEuiccManager).isSimPortAvailable(1);
@@ -953,7 +801,7 @@ public class ONSProfileSelectorTest extends ONSBaseTest {
         mONSProfileSelector.mEuiccManager = mMockEuiccManager;
         int portIdx = mONSProfileSelector.getAvailableESIMPortIndex();
 
-        assertEquals(TelephonyManager.INVALID_PORT_INDEX, portIdx);
+        assertEquals(INVALID_PORT_INDEX, portIdx);
     }
 
     /**
@@ -963,27 +811,9 @@ public class ONSProfileSelectorTest extends ONSBaseTest {
     @Test
     public void testAvailablePortWhenOpportunisticEsimIsActive() {
         SubscriptionInfo oppSubInfo =
-                new SubscriptionInfo.Builder()
-                        .setId(5)
-                        .setSimSlotIndex(1)
-                        .setMcc("310")
-                        .setMnc("210")
-                        .setEmbedded(true)
-                        .setOpportunistic(true)
-                        .setCarrierId(1839)
-                        .setPortIndex(0)
-                        .build();
+                createMockSubInfo(5, 1, "310", "210", true, true, 1839, 0);
         SubscriptionInfo primarySubInfo =
-                new SubscriptionInfo.Builder()
-                        .setId(6)
-                        .setSimSlotIndex(1)
-                        .setMcc("310")
-                        .setMnc("211")
-                        .setEmbedded(true)
-                        .setOpportunistic(false)
-                        .setCarrierId(1839)
-                        .setPortIndex(1)
-                        .build();
+                createMockSubInfo(6, 1, "310", "211", true, false, 1839, 1);
         addActiveSubscriptions(List.of(oppSubInfo, primarySubInfo));
         addOppSubscriptions(List.of(oppSubInfo));
         initONSProfileSelector();
@@ -997,27 +827,9 @@ public class ONSProfileSelectorTest extends ONSBaseTest {
     @Test
     public void testAvailablePortWhenTwoOpportunisticEsimsAreActive() {
         SubscriptionInfo oppSubInfo1 =
-                new SubscriptionInfo.Builder()
-                        .setId(5)
-                        .setSimSlotIndex(1)
-                        .setMcc("310")
-                        .setMnc("210")
-                        .setEmbedded(true)
-                        .setOpportunistic(true)
-                        .setCarrierId(1839)
-                        .setPortIndex(0)
-                        .build();
+                createMockSubInfo(5, 1, "310", "210", true, true, 1839, 0);
         SubscriptionInfo oppSubInfo2 =
-                new SubscriptionInfo.Builder()
-                        .setId(6)
-                        .setSimSlotIndex(1)
-                        .setMcc("310")
-                        .setMnc("211")
-                        .setEmbedded(true)
-                        .setOpportunistic(true)
-                        .setCarrierId(1839)
-                        .setPortIndex(1)
-                        .build();
+                createMockSubInfo(6, 1, "310", "211", true, true, 1839, 1);
         addActiveSubscriptions(List.of(oppSubInfo1, oppSubInfo2));
         addOppSubscriptions(List.of(oppSubInfo1, oppSubInfo2));
         initONSProfileSelector();
@@ -1036,49 +848,13 @@ public class ONSProfileSelectorTest extends ONSBaseTest {
     @Test
     public void testAvailablePortWhenOpportunisticEsimIsActiveAndInactiveSubscriptions() {
         SubscriptionInfo oppSubInfo1 =
-                new SubscriptionInfo.Builder()
-                        .setId(5)
-                        .setSimSlotIndex(1)
-                        .setMcc("310")
-                        .setMnc("210")
-                        .setEmbedded(true)
-                        .setOpportunistic(true)
-                        .setCarrierId(1839)
-                        .setPortIndex(1)
-                        .build();
+                createMockSubInfo(5, 1, "310", "210", true, true, 1839, 1);
         SubscriptionInfo oppSubInfo2 =
-                new SubscriptionInfo.Builder()
-                        .setId(7)
-                        .setSimSlotIndex(1)
-                        .setMcc("310")
-                        .setMnc("210")
-                        .setEmbedded(true)
-                        .setOpportunistic(true)
-                        .setCarrierId(1839)
-                        .setPortIndex(TelephonyManager.INVALID_PORT_INDEX)
-                        .build();
+                createMockSubInfo(7, 1, "310", "210", true, true, 1839, INVALID_PORT_INDEX);
         SubscriptionInfo oppSubInfo3 =
-                new SubscriptionInfo.Builder()
-                        .setId(8)
-                        .setSimSlotIndex(1)
-                        .setMcc("310")
-                        .setMnc("210")
-                        .setEmbedded(true)
-                        .setOpportunistic(true)
-                        .setCarrierId(1839)
-                        .setPortIndex(TelephonyManager.INVALID_PORT_INDEX)
-                        .build();
+                createMockSubInfo(8, 1, "310", "210", true, true, 1839, INVALID_PORT_INDEX);
         SubscriptionInfo primarySubInfo =
-                new SubscriptionInfo.Builder()
-                        .setId(6)
-                        .setSimSlotIndex(1)
-                        .setMcc("310")
-                        .setMnc("211")
-                        .setEmbedded(true)
-                        .setOpportunistic(false)
-                        .setCarrierId(1839)
-                        .setPortIndex(0)
-                        .build();
+                createMockSubInfo(6, 1, "310", "211", true, false, 1839, 0);
         addActiveSubscriptions(List.of(oppSubInfo1, primarySubInfo));
         addOppSubscriptions(List.of(oppSubInfo1, oppSubInfo2, oppSubInfo3));
         initONSProfileSelector();
@@ -1091,31 +867,13 @@ public class ONSProfileSelectorTest extends ONSBaseTest {
     @Test
     public void testAvailablePortWhenOnlyInactiveSubscriptions() {
         SubscriptionInfo oppSubInfo1 =
-                new SubscriptionInfo.Builder()
-                        .setId(5)
-                        .setSimSlotIndex(1)
-                        .setMcc("310")
-                        .setMnc("210")
-                        .setEmbedded(true)
-                        .setOpportunistic(true)
-                        .setCarrierId(1839)
-                        .setPortIndex(TelephonyManager.INVALID_PORT_INDEX)
-                        .build();
+                createMockSubInfo(5, 1, "310", "210", true, true, 1839, INVALID_PORT_INDEX);
         SubscriptionInfo oppSubInfo2 =
-                new SubscriptionInfo.Builder()
-                        .setId(7)
-                        .setSimSlotIndex(1)
-                        .setMcc("310")
-                        .setMnc("210")
-                        .setEmbedded(true)
-                        .setOpportunistic(true)
-                        .setCarrierId(1839)
-                        .setPortIndex(TelephonyManager.INVALID_PORT_INDEX)
-                        .build();
+                createMockSubInfo(7, 1, "310", "210", true, true, 1839, INVALID_PORT_INDEX);
         addActiveSubscriptions(List.of());
         addOppSubscriptions(List.of(oppSubInfo1, oppSubInfo2));
         addUiccCardInfo(
-                List.of(new UiccPortInfo("", 0, 0, false), new UiccPortInfo("", 1, 0, false)));
+                List.of(createMockPortInfo("", 0, 0, false), createMockPortInfo("", 1, 0, false)));
         initONSProfileSelector();
         mONSProfileSelector.mTelephonyManager = mMockTelephonyManager;
         mONSProfileSelector.mEuiccManager = mMockEuiccManager;
@@ -1129,11 +887,7 @@ public class ONSProfileSelectorTest extends ONSBaseTest {
     public void testGetMncMccFromCellInfoNr() {
         initONSProfileSelector();
 
-        CellIdentityNr cellIdentityNr =
-                new CellIdentityNr(
-                        0, 0, 0, new int[] {0}, "111", "222", 0, "", "", Collections.emptyList());
-
-        CellInfoNr cellinfoNr = new CellInfoNr(0, true, 0, cellIdentityNr, null);
+        CellInfoNr cellinfoNr = createMockCellInfoNr("111", "222", 0, 0, 0);
 
         assertEquals(mONSProfileSelector.getMcc(cellinfoNr), "111");
         assertEquals(mONSProfileSelector.getMnc(cellinfoNr), "222");
@@ -1143,19 +897,10 @@ public class ONSProfileSelectorTest extends ONSBaseTest {
     @EnableFlags(Flags.FLAG_ENABLE_IS_PRIVATE_NETWORK_API)
     public void testStartProfileSelectionWithActiveOpportunisticNonEmbeddedSub() {
         SubscriptionInfo subscriptionInfo =
-                new SubscriptionInfo.Builder()
-                        .setId(5)
-                        .setSimSlotIndex(1)
-                        .setMcc("310")
-                        .setMnc("210")
-                        .setEmbedded(false)
-                        .setOpportunistic(true)
-                        .setCarrierId(1)
-                        .setPortIndex(0)
-                        .build();
+                createMockSubInfo(5, 1, "310", "210", false, true, 1, 0);
         addActiveSubscriptions(List.of(subscriptionInfo));
         addOppSubscriptions(List.of(subscriptionInfo));
-        addUiccCardInfo(List.of(new UiccPortInfo("1", 0, 0, false)));
+        addUiccCardInfo(List.of(createMockPortInfo("1", 0, 0, false)));
         doReturn(false).when(mMockEuiccManager).isSimPortAvailable(0);
 
         List<String> mccMncs = List.of("310210");
@@ -1173,6 +918,7 @@ public class ONSProfileSelectorTest extends ONSBaseTest {
 
         runUntilReady(
                 () -> {
+                    mONSProfileSelector.mTelephonyManager = mMockTelephonyManager;
                     mONSProfileSelector.mEuiccManager = mMockEuiccManager;
                     mONSProfileSelector.updateOppSubs();
                     mONSProfileSelector.startProfileSelection(
@@ -1207,25 +953,22 @@ public class ONSProfileSelectorTest extends ONSBaseTest {
                 .getSystemService(Context.TELEPHONY_SERVICE);
         doReturn(mMockEuiccManager).when(mockContext)
                 .getSystemService(Context.EUICC_SERVICE);
+        doReturn(mSubscriptionManager).when(mockContext)
+                .getSystemService(SubscriptionManager.class);
+        doReturn(mMockTelephonyManager).when(mockContext)
+                .getSystemService(TelephonyManager.class);
+        doReturn(mMockEuiccManager).when(mockContext)
+                .getSystemService(EuiccManager.class);
         doReturn(mSubscriptionBoundTelephonyManager).when(mMockTelephonyManager)
                 .createForSubscriptionId(anyInt());
 
         initONSProfileSelector(mockContext);
 
         SubscriptionInfo subscriptionInfo =
-                new SubscriptionInfo.Builder()
-                        .setId(subId)
-                        .setSimSlotIndex(1)
-                        .setMcc("310")
-                        .setMnc("210")
-                        .setEmbedded(true)
-                        .setOpportunistic(true)
-                        .setCarrierId(1)
-                        .setPortIndex(0)
-                        .build();
+                createMockSubInfo(subId, 1, "310", "210", true, true, 1, 0);
         addActiveSubscriptions(List.of(subscriptionInfo));
         addOppSubscriptions(List.of(subscriptionInfo));
-        addUiccCardInfo(List.of(new UiccPortInfo("1", 0, 0, false)));
+        addUiccCardInfo(List.of(createMockPortInfo("1", 0, 0, false)));
         doReturn(false).when(mMockEuiccManager).isSimPortAvailable(0);
 
         ArrayList<AvailableNetworkInfo> availableNetworks = new ArrayList<>();
@@ -1293,7 +1036,14 @@ public class ONSProfileSelectorTest extends ONSBaseTest {
         int subId = 5;
         initONSProfileSelector();
 
-        doReturn(false).when(mSubscriptionManager).isActiveSubId(subId);
+        doReturn(false).when(mSubscriptionManager).isActiveSubscriptionId(subId);
+        doReturn(mMockEuiccManager).when(mMockEuiccManager).createForCardId(anyInt());
+        doAnswer(invocation -> {
+            setReady(true);
+            return null;
+        }).when(mMockEuiccManager).switchToSubscription(anyInt(), anyInt(), any());
+        mONSProfileSelector.mEuiccManager = mMockEuiccManager;
+        mONSProfileSelector.mTelephonyManager = mMockTelephonyManager;
 
         ArrayList<AvailableNetworkInfo> availableNetworks = new ArrayList<>();
         availableNetworks.add(new AvailableNetworkInfo(subId, 1,
@@ -1328,14 +1078,13 @@ public class ONSProfileSelectorTest extends ONSBaseTest {
 
         initONSProfileSelector();
 
-        SubscriptionInfo subscriptionInfo = new SubscriptionInfo.Builder().setId(subId)
-                .setSimSlotIndex(1).setMcc("310").setMnc("210").setEmbedded(true)
-                .setOpportunistic(true).setCarrierId(1).setPortIndex(0).build();
+        SubscriptionInfo subscriptionInfo =
+                createMockSubInfo(subId, 1, "310", "210", true, true, 1, 0);
         addActiveSubscriptions(List.of(subscriptionInfo));
         addOppSubscriptions(List.of(subscriptionInfo));
-        addUiccCardInfo(List.of(new UiccPortInfo("1", 0, 0, false)));
+        addUiccCardInfo(List.of(createMockPortInfo("1", 0, 0, false)));
 
-        doReturn(false).when(mSubscriptionManager).isActiveSubId(subId);
+        doReturn(false).when(mSubscriptionManager).isActiveSubscriptionId(subId);
         doReturn(List.of(subscriptionInfo)).when(mSubscriptionManager)
                 .getAvailableSubscriptionInfoList();
         doReturn(mMockEuiccManager).when(mMockEuiccManager).createForCardId(anyInt());

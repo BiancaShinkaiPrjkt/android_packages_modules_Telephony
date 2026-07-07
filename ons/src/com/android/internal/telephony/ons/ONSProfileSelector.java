@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package com.android.ons;
+package com.android.internal.telephony.ons;
 
 import static android.telephony.AvailableNetworkInfo.PRIORITY_HIGH;
 import static android.telephony.AvailableNetworkInfo.PRIORITY_LOW;
@@ -32,24 +32,26 @@ import android.os.Looper;
 import android.os.Message;
 import android.os.RemoteException;
 import android.telephony.AvailableNetworkInfo;
+import android.telephony.CellIdentityLte;
+import android.telephony.CellIdentityNr;
 import android.telephony.CellInfo;
 import android.telephony.CellInfoLte;
 import android.telephony.CellInfoNr;
+import android.telephony.CellSignalStrength;
 import android.telephony.SignalStrength;
 import android.telephony.SubscriptionInfo;
+import android.telephony.PreferredDataSubscriptionUpdateException;
 import android.telephony.SubscriptionManager;
 import android.telephony.TelephonyManager;
 import android.telephony.UiccCardInfo;
 import android.telephony.UiccPortInfo;
+import android.telephony.UpdateAvailableNetworksException;
 import android.telephony.euicc.EuiccManager;
 import android.text.TextUtils;
-import android.util.IndentingPrintWriter;
 import android.util.Log;
 
 import com.android.internal.annotations.GuardedBy;
 import com.android.internal.annotations.VisibleForTesting;
-import com.android.internal.telephony.ISetOpportunisticDataCallback;
-import com.android.internal.telephony.IUpdateAvailableNetworksCallback;
 import com.android.internal.telephony.flags.Flags;
 
 import java.io.FileDescriptor;
@@ -70,13 +72,14 @@ import java.util.stream.Collectors;
  * is accessed by external calls that cannot be posted to this handler are annotated with @GuardedBy
  * and protected in dedicated helpers.
  */
-public class ONSProfileSelector {
+class ONSProfileSelector {
     private static final String TAG = "ONSProfileSelector";
     private static final boolean DBG = true;
     private final Object mLock = new Object();
 
     private static final int INVALID_SEQUENCE_ID = -1;
     private static final int START_SEQUENCE_ID = 1;
+    private static final int INVALID_PORT_INDEX = -1;
 
     /** Message to indicate profile update */
     private static final int MSG_PROFILE_UPDATE = 1;
@@ -93,31 +96,31 @@ public class ONSProfileSelector {
     private boolean mIsEnabled = false;
 
     @VisibleForTesting
-    protected Context mContext;
+    Context mContext;
 
     @VisibleForTesting
-    protected TelephonyManager mTelephonyManager;
+    TelephonyManager mTelephonyManager;
     @VisibleForTesting
-    protected TelephonyManager mSubscriptionBoundTelephonyManager;
+    TelephonyManager mSubscriptionBoundTelephonyManager;
     @VisibleForTesting
-    protected EuiccManager mEuiccManager;
+    EuiccManager mEuiccManager;
 
     @VisibleForTesting
-    protected ONSNetworkScanCtlr mNetworkScanCtlr;
+    ONSNetworkScanCtlr mNetworkScanCtlr;
 
     @VisibleForTesting
-    protected SubscriptionManager mSubscriptionManager;
+    SubscriptionManager mSubscriptionManager;
     @GuardedBy("mLock")
     @VisibleForTesting
-    protected List<SubscriptionInfo> mOppSubscriptionInfos;
+    List<SubscriptionInfo> mOppSubscriptionInfos;
     @GuardedBy("mLock")
     @VisibleForTesting
-    protected List<SubscriptionInfo> mStandaloneOppSubInfos;
+    List<SubscriptionInfo> mStandaloneOppSubInfos;
     private ONSProfileSelectionCallback mProfileSelectionCallback;
     private int mSequenceId;
     private int mSubId;
     @VisibleForTesting
-    protected int mCurrentDataSubId = SubscriptionManager.INVALID_SUBSCRIPTION_ID;
+    int mCurrentDataSubId = SubscriptionManager.INVALID_SUBSCRIPTION_ID;
     private List<AvailableNetworkInfo> mAvailableNetworkInfos;
     private IUpdateAvailableNetworksCallback mNetworkScanCallback;
 
@@ -126,13 +129,13 @@ public class ONSProfileSelector {
 
     HandlerThread mThread;
     @VisibleForTesting
-    protected Handler mHandler;
+    Handler mHandler;
 
     /**
      * Network scan callback handler
      */
     @VisibleForTesting
-    protected ONSNetworkScanCtlr.NetworkAvailableCallBack mNetworkAvailableCallBack =
+    ONSNetworkScanCtlr.NetworkAvailableCallBack mNetworkAvailableCallBack =
             new ONSNetworkScanCtlr.NetworkAvailableCallBack() {
                 @Override
                 public void onNetworkAvailability(List<CellInfo> results) {
@@ -151,7 +154,8 @@ public class ONSProfileSelector {
 
                     if (subId == SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
                         sendUpdateNetworksCallbackHelper(mNetworkScanCallback,
-                                TelephonyManager.UPDATE_AVAILABLE_NETWORKS_INVALID_ARGUMENTS);
+                                UpdateAvailableNetworksException
+                                        .UPDATE_AVAILABLE_NETWORKS_INVALID_ARGUMENTS);
                         mNetworkScanCallback = null;
                         return;
                     }
@@ -179,7 +183,7 @@ public class ONSProfileSelector {
                         if (mNetworkScanCallback != null) {
                             if (mIsEnabled) {
                                 sendUpdateNetworksCallbackHelper(mNetworkScanCallback,
-                                        TelephonyManager
+                                        UpdateAvailableNetworksException
                                                 .UPDATE_AVAILABLE_NETWORKS_INVALID_ARGUMENTS);
                             } else {
                                 if (Compatibility.isChangeEnabled(
@@ -187,12 +191,12 @@ public class ONSProfileSelector {
                                                 .CALLBACK_ON_MORE_ERROR_CODE_CHANGE)) {
                                     sendUpdateNetworksCallbackHelper(
                                             mNetworkScanCallback,
-                                            TelephonyManager
+                                            UpdateAvailableNetworksException
                                                 .UPDATE_AVAILABLE_NETWORKS_SERVICE_IS_DISABLED);
                                 } else {
                                     sendUpdateNetworksCallbackHelper(
                                             mNetworkScanCallback,
-                                            TelephonyManager
+                                            UpdateAvailableNetworksException
                                                 .UPDATE_AVAILABLE_NETWORKS_UNKNOWN_FAILURE);
                                 }
                             }
@@ -203,7 +207,7 @@ public class ONSProfileSelector {
 
                 private void handleNetworkScanResult(int subId) {
                     // if subscription is already active, just enable modem
-                    if (mSubscriptionManager.isActiveSubId(subId)) {
+                    if (mSubscriptionManager.isActiveSubscriptionId(subId)) {
                         if (enableModem(subId, true)) {
                             sendUpdateNetworksCallbackHelper(mNetworkScanCallback,
                                 TelephonyManager.UPDATE_AVAILABLE_NETWORKS_SUCCESS);
@@ -237,7 +241,7 @@ public class ONSProfileSelector {
             };
 
     @VisibleForTesting
-    protected SubscriptionManager.OnOpportunisticSubscriptionsChangedListener
+    SubscriptionManager.OnOpportunisticSubscriptionsChangedListener
             mProfileChangeListener =
             new SubscriptionManager.OnOpportunisticSubscriptionsChangedListener() {
                 @Override
@@ -250,7 +254,7 @@ public class ONSProfileSelector {
     /**
      * Interface call back to confirm profile selection
      */
-    public interface ONSProfileSelectionCallback {
+    interface ONSProfileSelectionCallback {
         void onProfileSelectionDone();
     }
 
@@ -286,7 +290,7 @@ public class ONSProfileSelector {
      * @param c context
      * @param profileSelectionCallback callback to be called once selection is done
      */
-    public ONSProfileSelector(Context c, ONSProfileSelectionCallback profileSelectionCallback) {
+    ONSProfileSelector(Context c, ONSProfileSelectionCallback profileSelectionCallback) {
         init(c, profileSelectionCallback);
         log("ONSProfileSelector init complete");
     }
@@ -295,31 +299,31 @@ public class ONSProfileSelector {
         if (cellInfo != null) {
             return cellInfo.getCellSignalStrength().getLevel();
         } else {
-            return SignalStrength.SIGNAL_STRENGTH_NONE_OR_UNKNOWN;
+            return CellSignalStrength.SIGNAL_STRENGTH_NONE_OR_UNKNOWN;
         }
     }
 
     @VisibleForTesting
-    protected String getMcc(CellInfo cellInfo) {
+    String getMcc(CellInfo cellInfo) {
         String mcc = "";
         if (cellInfo instanceof CellInfoLte) {
-            mcc = ((CellInfoLte) cellInfo).getCellIdentity().getMccString();
+            mcc = ((CellIdentityLte) ((CellInfoLte) cellInfo).getCellIdentity()).getMccString();
         }
         else if (cellInfo instanceof CellInfoNr) {
-            mcc = ((CellInfoNr) cellInfo).getCellIdentity().getMccString();
+            mcc = ((CellIdentityNr) ((CellInfoNr) cellInfo).getCellIdentity()).getMccString();
         }
 
         return mcc;
     }
 
     @VisibleForTesting
-    protected String getMnc(CellInfo cellInfo) {
+    String getMnc(CellInfo cellInfo) {
         String mnc = "";
         if (cellInfo instanceof CellInfoLte) {
-            mnc = ((CellInfoLte) cellInfo).getCellIdentity().getMncString();
+            mnc = ((CellIdentityLte) ((CellInfoLte) cellInfo).getCellIdentity()).getMncString();
         }
         else if (cellInfo instanceof CellInfoNr) {
-            mnc = ((CellInfoNr) cellInfo).getCellIdentity().getMncString();
+            mnc = ((CellIdentityNr) ((CellInfoNr) cellInfo).getCellIdentity()).getMncString();
         }
 
         return mnc;
@@ -354,7 +358,7 @@ public class ONSProfileSelector {
         }
     }
 
-    public SubscriptionInfo getOpportunisticSubInfo(int subId) {
+    SubscriptionInfo getOpportunisticSubInfo(int subId) {
         List<SubscriptionInfo> oppSubInfos = getOppSubscriptionInfos();
         if ((oppSubInfos == null) || (oppSubInfos.isEmpty())) {
             return null;
@@ -373,7 +377,7 @@ public class ONSProfileSelector {
      * @param subId the subId of the subscription.
      * @return true if the subscription is opportunistic
      */
-    public boolean isOpportunisticSub(int subId) {
+    boolean isOpportunisticSub(int subId) {
         List<SubscriptionInfo> oppSubInfos = getOppSubscriptionInfos();
         if ((oppSubInfos == null) || (oppSubInfos.isEmpty())) {
             return false;
@@ -386,7 +390,7 @@ public class ONSProfileSelector {
         return false;
     }
 
-    public boolean hasOpportunisticSub(List<AvailableNetworkInfo> availableNetworks) {
+    boolean hasOpportunisticSub(List<AvailableNetworkInfo> availableNetworks) {
         if ((availableNetworks == null) || (availableNetworks.isEmpty())) {
             return false;
         }
@@ -405,14 +409,14 @@ public class ONSProfileSelector {
 
     private void switchToSubscription(int subId, int availableSIMPortIndex) {
         Intent callbackIntent = new Intent(ACTION_SUB_SWITCH);
-        callbackIntent.setClass(mContext, OpportunisticNetworkService.class);
+        callbackIntent.setPackage(mContext.getPackageName());
         updateToken();
         callbackIntent.putExtra("sequenceId", mSequenceId);
         callbackIntent.putExtra("subId", subId);
         mSubId = subId;
-        PendingIntent replyIntent = PendingIntent.getService(mContext,
+        PendingIntent replyIntent = PendingIntent.getBroadcast(mContext,
                 1, callbackIntent, PendingIntent.FLAG_ONE_SHOT | PendingIntent.FLAG_IMMUTABLE);
-        if (availableSIMPortIndex == TelephonyManager.INVALID_PORT_INDEX) {
+        if (availableSIMPortIndex == INVALID_PORT_INDEX) {
             sendUpdateNetworksCallbackHelper(mNetworkScanCallback,
                     TelephonyManager.UPDATE_AVAILABLE_NETWORKS_SIM_PORT_NOT_AVAILABLE);
             return;
@@ -422,6 +426,12 @@ public class ONSProfileSelector {
                 .getAvailableSubscriptionInfoList();
         for (SubscriptionInfo subInfo : subInfoList) {
             if (subId == subInfo.getSubscriptionId()) {
+                if (mEuiccManager == null) {
+                    log("mEuiccManager is null, cannot switch eSIM subscription.");
+                    sendUpdateNetworksCallbackHelper(mNetworkScanCallback,
+                            TelephonyManager.UPDATE_AVAILABLE_NETWORKS_ABORTED);
+                    return;
+                }
                 EuiccManager euiccManager = mEuiccManager.createForCardId(subInfo.getCardId());
                 euiccManager.switchToSubscription(subId, availableSIMPortIndex, replyIntent);
                 break;
@@ -430,7 +440,7 @@ public class ONSProfileSelector {
     }
 
     @VisibleForTesting
-    protected int getAvailableESIMPortIndex() {
+    int getAvailableESIMPortIndex() {
         //Check if an opportunistic subscription is already active. If yes then, use the same port.
         List<SubscriptionInfo> subscriptionInfos = mSubscriptionManager
                 .getCompleteActiveSubscriptionInfoList();
@@ -451,6 +461,10 @@ public class ONSProfileSelector {
                 continue;
             }
 
+            if (mEuiccManager == null) {
+                log("mEuiccManager is null, eSIM is not supported.");
+                continue;
+            }
             EuiccManager euiccManager = mEuiccManager.createForCardId(uiccCardInfo.getCardId());
             for (UiccPortInfo uiccPortInfo : uiccCardInfo.getPorts()) {
                 logDebug("[getAvailableESIMPortIndex] PortInfo: " + uiccPortInfo.toString());
@@ -462,7 +476,7 @@ public class ONSProfileSelector {
         }
 
         logDebug("[getAvailableESIMPortIndex] No Port is available.");
-        return TelephonyManager.INVALID_PORT_INDEX;
+        return INVALID_PORT_INDEX;
     }
 
     void onSubSwitchComplete(Intent intent) {
@@ -589,7 +603,7 @@ public class ONSProfileSelector {
         // Check if ports are available on the embedded slot
         int availSIMPortIndex = getAvailableESIMPortIndex();
         if (!Flags.enableIsPrivateNetworkApi()
-                && availSIMPortIndex == TelephonyManager.INVALID_PORT_INDEX) {
+                && availSIMPortIndex == INVALID_PORT_INDEX) {
             logDebug("SIM port not available.");
             sendUpdateNetworksCallbackHelper(callbackStub,
                     TelephonyManager.UPDATE_AVAILABLE_NETWORKS_SIM_PORT_NOT_AVAILABLE);
@@ -622,7 +636,7 @@ public class ONSProfileSelector {
                     && ((filteredAvailableNetworks.getFirst().getMccMncs() == null)
                     || (filteredAvailableNetworks.getFirst().getMccMncs().isEmpty()))) {
                 // if subscription is not active, activate the sub
-                if (!mSubscriptionManager.isActiveSubId(
+                if (!mSubscriptionManager.isActiveSubscriptionId(
                         filteredAvailableNetworks.getFirst().getSubId())) {
                     mNetworkScanCallback = callbackStub;
                     if (mNetworkScanCallback instanceof LoggingUpdateNetworksCallback) {
@@ -677,7 +691,7 @@ public class ONSProfileSelector {
     }
 
     @VisibleForTesting
-    protected int retrieveBestSubscription(List<CellInfo> results) {
+    int retrieveBestSubscription(List<CellInfo> results) {
         /* sort the results according to signal strength level */
         Collections.sort(results, new Comparator<CellInfo>() {
             @Override
@@ -701,7 +715,7 @@ public class ONSProfileSelector {
 
     private int getActiveOpportunisticSubId() {
         List<SubscriptionInfo> subscriptionInfos =
-            mSubscriptionManager.getActiveSubscriptionInfoList(false);
+            mSubscriptionManager.getCompleteActiveSubscriptionInfoList();
         if (subscriptionInfos == null) {
             return SubscriptionManager.INVALID_SUBSCRIPTION_ID;
         }
@@ -787,7 +801,7 @@ public class ONSProfileSelector {
     /**
      * Return {@code true} if the provided {@code availableNetworks} contains standalone oppt subs.
      */
-    public boolean containStandaloneOppSubs(List<AvailableNetworkInfo> availableNetworks) {
+    boolean containStandaloneOppSubs(List<AvailableNetworkInfo> availableNetworks) {
         List<SubscriptionInfo> standaloneOppSubInfos = getStandaloneOppSubsInfos();
         if (standaloneOppSubInfos == null || standaloneOppSubInfos.isEmpty()) {
             logDebug("received null or empty subscription infos");
@@ -803,7 +817,7 @@ public class ONSProfileSelector {
     /**
      * Start profile selection.
      */
-    public void startProfileSelection(List<AvailableNetworkInfo> availableNetworks,
+    void startProfileSelection(List<AvailableNetworkInfo> availableNetworks,
             IUpdateAvailableNetworksCallback callbackStub) {
         logDebug("startProfileSelection availableNetworks: " + availableNetworks);
 
@@ -844,7 +858,7 @@ public class ONSProfileSelector {
      * @param subId : opportunistic subId or SubscriptionManager.DEFAULT_SUBSCRIPTION_ID if
      *              deselecting previously set preference.
      */
-    public void selectProfileForData(int subId, boolean needValidation,
+    void selectProfileForData(int subId, boolean needValidation,
             ISetOpportunisticDataCallback callbackStub) {
         if (Flags.enableOnsTelemetry()) {
             int callerType = enforceModifyPhoneStatePermission(mContext)
@@ -868,7 +882,8 @@ public class ONSProfileSelector {
     private void executeSelectProfileForData(int subId, boolean needValidation,
             ISetOpportunisticDataCallback callback) {
         if ((subId == SubscriptionManager.DEFAULT_SUBSCRIPTION_ID)
-                || (isOpportunisticSub(subId) && mSubscriptionManager.isActiveSubId(subId))) {
+                || (isOpportunisticSub(subId)
+                        && mSubscriptionManager.isActiveSubscriptionId(subId))) {
             try {
                 mSubscriptionManager.setPreferredDataSubscriptionId(subId, needValidation,
                         mHandler::post, result -> sendSetOpptCallbackHelper(callback, result));
@@ -878,10 +893,12 @@ public class ONSProfileSelector {
                 if (Compatibility.isChangeEnabled(
                         OpportunisticNetworkService.CALLBACK_ON_MORE_ERROR_CODE_CHANGE)) {
                     sendSetOpptCallbackHelper(callback,
-                            TelephonyManager.SET_OPPORTUNISTIC_SUB_REMOTE_SERVICE_EXCEPTION);
+                            PreferredDataSubscriptionUpdateException
+                                    .SET_OPPORTUNISTIC_SUB_REMOTE_SERVICE_EXCEPTION);
                 } else {
                     sendSetOpptCallbackHelper(callback,
-                            TelephonyManager.SET_OPPORTUNISTIC_SUB_VALIDATION_FAILED);
+                            PreferredDataSubscriptionUpdateException
+                                    .SET_OPPORTUNISTIC_SUB_VALIDATION_FAILED);
                 }
                 return;
             }
@@ -892,19 +909,22 @@ public class ONSProfileSelector {
                     OpportunisticNetworkService.CALLBACK_ON_MORE_ERROR_CODE_CHANGE)) {
                 if (isOpportunisticSub(subId)) {
                     sendSetOpptCallbackHelper(callback,
-                            TelephonyManager.SET_OPPORTUNISTIC_SUB_INACTIVE_SUBSCRIPTION);
+                            PreferredDataSubscriptionUpdateException
+                                    .SET_OPPORTUNISTIC_SUB_INACTIVE_SUBSCRIPTION);
                 } else {
                     sendSetOpptCallbackHelper(callback,
-                            TelephonyManager.SET_OPPORTUNISTIC_SUB_NO_OPPORTUNISTIC_SUB_AVAILABLE);
+                            PreferredDataSubscriptionUpdateException
+                                    .SET_OPPORTUNISTIC_SUB_NO_OPPORTUNISTIC_SUB_AVAILABLE);
                 }
             } else {
                 sendSetOpptCallbackHelper(callback,
-                        TelephonyManager.SET_OPPORTUNISTIC_SUB_INACTIVE_SUBSCRIPTION);
+                        PreferredDataSubscriptionUpdateException
+                                .SET_OPPORTUNISTIC_SUB_INACTIVE_SUBSCRIPTION);
             }
         }
     }
 
-    public int getPreferredDataSubscriptionId() {
+    int getPreferredDataSubscriptionId() {
         final int preferredDataSubId = mSubscriptionManager.getPreferredDataSubscriptionId();
         return isOpportunisticSub(preferredDataSubId)
             ? preferredDataSubId
@@ -914,14 +934,14 @@ public class ONSProfileSelector {
     /**
      * Stop profile selection procedure
      */
-    public void stopProfileSelection(IUpdateAvailableNetworksCallback callbackStub) {
+    void stopProfileSelection(IUpdateAvailableNetworksCallback callbackStub) {
         logDebug("stopProfileSelection");
         Message message = Message.obtain(mHandler, MSG_STOP_PROFILE_SELECTION, callbackStub);
         message.sendToTarget();
     }
 
     @VisibleForTesting
-    protected void updateOpportunisticSubscriptions() {
+    void updateOpportunisticSubscriptions() {
         synchronized (mLock) {
             mOppSubscriptionInfos = mSubscriptionManager
                     .getOpportunisticSubscriptions().stream()
@@ -957,7 +977,7 @@ public class ONSProfileSelector {
     }
 
     @VisibleForTesting
-    protected void init(Context c, ONSProfileSelectionCallback profileSelectionCallback) {
+    void init(Context c, ONSProfileSelectionCallback profileSelectionCallback) {
         mContext = c;
         mSequenceId = START_SEQUENCE_ID;
         mSubId = SubscriptionManager.INVALID_SUBSCRIPTION_ID;
@@ -1030,9 +1050,9 @@ public class ONSProfileSelector {
     /**
      * Dump the state of {@link ONSProfileSelector}.
      */
-    public void dump(@NonNull FileDescriptor fd, @NonNull PrintWriter printWriter,
+    void dump(@NonNull FileDescriptor fd, @NonNull PrintWriter printWriter,
             @NonNull String[] args) {
-        IndentingPrintWriter pw = new IndentingPrintWriter(printWriter, "  ");
+        LocalIndentingPrintWriter pw = new LocalIndentingPrintWriter(printWriter, "  ");
         pw.println(TAG + ":");
         pw.println("  subId: " + mSubId);
         pw.println("  mCurrentDataSubId: " + mCurrentDataSubId);
@@ -1217,6 +1237,57 @@ public class ONSProfileSelector {
                     log("RemoteException triggering client callback: " + exception);
                 }
             }
+        }
+    }
+
+    private static class LocalIndentingPrintWriter {
+        private final PrintWriter mWriter;
+        private final String mIndentString;
+        private int mIndentLevel = 0;
+        private boolean mEmptyLine = true;
+
+        LocalIndentingPrintWriter(PrintWriter writer, String indentString) {
+            mWriter = writer;
+            mIndentString = indentString;
+        }
+
+        void increaseIndent() {
+            mIndentLevel++;
+        }
+
+        void decreaseIndent() {
+            if (mIndentLevel > 0) mIndentLevel--;
+        }
+
+        private void writeIndent() {
+            if (mEmptyLine) {
+                for (int i = 0; i < mIndentLevel; i++) {
+                    mWriter.print(mIndentString);
+                }
+                mEmptyLine = false;
+            }
+        }
+
+        void print(String s) {
+            writeIndent();
+            mWriter.print(s);
+        }
+
+        void println(String s) {
+            writeIndent();
+            mWriter.println(s);
+            mEmptyLine = true;
+        }
+
+        void println(Object x) {
+            writeIndent();
+            mWriter.println(x);
+            mEmptyLine = true;
+        }
+
+        void println() {
+            mWriter.println();
+            mEmptyLine = true;
         }
     }
 }

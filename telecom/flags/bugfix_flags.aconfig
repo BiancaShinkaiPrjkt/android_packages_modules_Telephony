@@ -286,3 +286,14 @@ flag {
         purpose: PURPOSE_FEATURE
     }
 }
+
+# OWNER=pmadapurmath TARGET=26Q4
+flag {
+    name: "prevent_multi_hfp_disconnect"
+    namespace: "telecom"
+    description: "Prevents the legacy SCO disconnect call when there are multiple HFP headsets and one is disconnected"
+    bug: "530216361"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}

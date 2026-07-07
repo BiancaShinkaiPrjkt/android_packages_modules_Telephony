@@ -59,6 +59,9 @@ apex {
         ],
         default: [],
     }),
+    java_libs: [
+        "ons-lib",
+    ],
     prebuilts: select(release_flag("RELEASE_TELECOM_MAINLINE_MODULE"), {
         true: ["com.android.server.telecomui-default-permissions.xml"],
         default: [],

@@ -36,6 +36,7 @@ android_test {
         "androidx.test.runner",
         "junit",
         "telephony_aconfig_flags_lib",
+        "telephony_flags_core_java_lib",
         "flag-junit",
     ],
 

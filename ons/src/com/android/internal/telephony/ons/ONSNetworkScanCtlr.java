@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package com.android.ons;
+package com.android.internal.telephony.ons;
 
 import android.annotation.NonNull;
 import android.content.Context;
@@ -39,7 +39,6 @@ import android.util.ArraySet;
 import android.util.Log;
 
 import com.android.internal.annotations.VisibleForTesting;
-import com.android.internal.util.ArrayUtils;
 
 import java.io.FileDescriptor;
 import java.io.PrintWriter;
@@ -56,8 +55,9 @@ import java.util.concurrent.TimeUnit;
  * Thread safety: ONSNetworkScanCtlr instantiates a handler using the ONS worker
  * thread. ONSNetworkScanCtlr has no state access outside of the ONS worker thread.
  */
-public class ONSNetworkScanCtlr {
+class ONSNetworkScanCtlr {
     private static final String TAG = "ONSNetworkScanCtlr";
+    private static final int MAX_INCREMENTAL_PERIODICITY_SEC = 10;
     private static final boolean DBG = true;
     private static final int SEARCH_PERIODICITY_FAST = (int) TimeUnit.MINUTES.toSeconds(1);
     private static final int MAX_SEARCH_TIME = (int) TimeUnit.MINUTES.toSeconds(1);
@@ -95,12 +95,12 @@ public class ONSNetworkScanCtlr {
     private int mRsrpEntryThreshold;
     private int mSsRsrpEntryThreshold;
     @VisibleForTesting
-    protected NetworkAvailableCallBack mNetworkAvailableCallBack;
+    NetworkAvailableCallBack mNetworkAvailableCallBack;
     HandlerThread mThread;
     private Handler mHandler;
 
     @VisibleForTesting
-    public TelephonyScanManager.NetworkScanCallback mNetworkScanCallback =
+    TelephonyScanManager.NetworkScanCallback mNetworkScanCallback =
             new TelephonyScanManager.NetworkScanCallback() {
 
         @Override
@@ -122,7 +122,7 @@ public class ONSNetworkScanCtlr {
         }
 
         @Override
-        public void onError(@NetworkScan.ScanErrorCode int error) {
+        public void onError(int error) {
             logDebug("Scan error " + error);
             Message message = Message.obtain(mHandler, MSG_SCAN_ERROR, error);
             message.sendToTarget();
@@ -132,7 +132,7 @@ public class ONSNetworkScanCtlr {
     /**
      * call back for network availability
      */
-    public interface NetworkAvailableCallBack {
+    interface NetworkAvailableCallBack {
 
         /**
          * Returns the scan results to the user, this callback will be called multiple times.
@@ -214,7 +214,7 @@ public class ONSNetworkScanCtlr {
         mCurrentScan = null;
     }
 
-    public ONSNetworkScanCtlr(Context c, TelephonyManager telephonyManager,
+    ONSNetworkScanCtlr(Context c, TelephonyManager telephonyManager,
             NetworkAvailableCallBack networkAvailableCallBack) {
         init(c, telephonyManager, networkAvailableCallBack);
     }
@@ -225,7 +225,7 @@ public class ONSNetworkScanCtlr {
      * @param telephonyManager Telephony manager instance
      * @param networkAvailableCallBack callback to be called when network selection is done
      */
-    public void init(Context context, TelephonyManager telephonyManager,
+    void init(Context context, TelephonyManager telephonyManager,
             NetworkAvailableCallBack networkAvailableCallBack) {
         log("init called");
         Looper looper = Looper.myLooper();
@@ -260,14 +260,16 @@ public class ONSNetworkScanCtlr {
 
     /* get mcc mnc from cell info if the cell is for LTE */
     @VisibleForTesting
-    protected String getMccMnc(CellInfo cellInfo) {
+    String getMccMnc(CellInfo cellInfo) {
         if (cellInfo instanceof CellInfoLte) {
-            return ((CellInfoLte) cellInfo).getCellIdentity().getMccString()
-                    + ((CellInfoLte) cellInfo).getCellIdentity().getMncString();
+            android.telephony.CellIdentityLte identity =
+                    (android.telephony.CellIdentityLte) ((CellInfoLte) cellInfo).getCellIdentity();
+            return identity.getMccString() + identity.getMncString();
         }
         else if (cellInfo instanceof CellInfoNr) {
-            return ((CellInfoNr) cellInfo).getCellIdentity().getMccString()
-                    + ((CellInfoNr) cellInfo).getCellIdentity().getMncString();
+            android.telephony.CellIdentityNr identity =
+                    (android.telephony.CellIdentityNr) ((CellInfoNr) cellInfo).getCellIdentity();
+            return identity.getMccString() + identity.getMncString();
         }
 
         return null;
@@ -311,7 +313,7 @@ public class ONSNetworkScanCtlr {
                 for (RadioAccessSpecifier radioAccessSpecifier : radioAccessSpecifiers) {
                     int radioAccessNetworkType = radioAccessSpecifier.getRadioAccessNetwork();
                     int[] bands = radioAccessSpecifier.getBands();
-                    if (!ArrayUtils.isEmpty(bands)) {
+                    if (bands != null && bands.length != 0) {
                         if (mIs4gScanEnabled && radioAccessNetworkType
                                 == AccessNetworkConstants.AccessNetworkType.EUTRAN) {
                             bandSet4G.addAll(Arrays.stream(bands).boxed().toList());
@@ -353,7 +355,7 @@ public class ONSNetworkScanCtlr {
 
         NetworkScanRequest networkScanRequest = new NetworkScanRequest(
             NetworkScanRequest.SCAN_TYPE_PERIODIC, ras, periodicity, MAX_SEARCH_TIME, false,
-            NetworkScanRequest.MAX_INCREMENTAL_PERIODICITY_SEC, mccMncs);
+            MAX_INCREMENTAL_PERIODICITY_SEC, mccMncs);
         mMccMncs = mccMncs;
         return networkScanRequest;
     }
@@ -363,7 +365,7 @@ public class ONSNetworkScanCtlr {
      * @param availableNetworks list of subscriptions for which the scanning needs to be started.
      * @return true if successfully accepted request.
      */
-    public boolean startFastNetworkScan(List<AvailableNetworkInfo> availableNetworks) {
+    boolean startFastNetworkScan(List<AvailableNetworkInfo> availableNetworks) {
         NetworkScanRequest networkScanRequest = createNetworkScanRequest(availableNetworks,
                 SEARCH_PERIODICITY_FAST);
         return startNetworkScan(networkScanRequest);
@@ -389,7 +391,7 @@ public class ONSNetworkScanCtlr {
 
         // start new scan
         networkScan = mTelephonyManager.requestNetworkScan(networkScanRequest,
-                mNetworkScanCallback);
+                mHandler::post, mNetworkScanCallback);
 
         mCurrentScan = networkScan;
         mIsScanActive = true;
@@ -404,7 +406,7 @@ public class ONSNetworkScanCtlr {
         logDebug("restartScan");
         if (mCurrentScanRequest != null) {
             networkScan = mTelephonyManager.requestNetworkScan(mCurrentScanRequest,
-                    mNetworkScanCallback);
+                    mHandler::post, mNetworkScanCallback);
             mIsScanActive = true;
         }
     }
@@ -412,7 +414,7 @@ public class ONSNetworkScanCtlr {
     /**
      * Stop network scan
      */
-    public void stopNetworkScan() {
+    void stopNetworkScan() {
         logDebug("stopNetworkScan");
         if (mIsScanActive && mCurrentScan != null) {
             try {
@@ -439,7 +441,7 @@ public class ONSNetworkScanCtlr {
     /**
      * Dump the state of {@link ONSNetworkScanCtlr}.
      */
-    public void dump(@NonNull FileDescriptor fd, @NonNull PrintWriter pw,
+    void dump(@NonNull FileDescriptor fd, @NonNull PrintWriter pw,
             @NonNull String[] args) {
         pw.println(TAG + ":");
         pw.println("  mIs4gScanEnabled: " + mIs4gScanEnabled);
