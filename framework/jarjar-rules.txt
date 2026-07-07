@@ -5,3 +5,4 @@ rule com.android.libraries.entitlement.** com.android.internal.telephony.@0
 rule com.google.common.** com.android.internal.telephony.@0
 rule javax.annotation.** com.android.internal.telephony.@0
 rule com.google.thirdparty.** com.android.internal.telephony.@0
+rule com.android.internal.telephony.flags.** com.android.internal.telephony.jarjar.flags.@1

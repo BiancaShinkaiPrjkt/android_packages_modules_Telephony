@@ -16,13 +16,20 @@
 package android.telephony;
 
 import android.annotation.FlaggedApi;
+import android.os.Build;
 import android.annotation.NonNull;
+import android.annotation.SuppressLint;
 import android.annotation.SystemApi;
 import android.app.SystemServiceRegistry;
 import android.content.Context;
 import android.util.Log;
 
 import com.android.internal.telephony.PhoneNumberManagerService;
+
+import dalvik.system.PathClassLoader;
+
+import java.io.File;
+import java.lang.reflect.Method;
 
 /**
  * Initializes framework telephony services.
@@ -34,7 +41,13 @@ import com.android.internal.telephony.PhoneNumberManagerService;
 @FlaggedApi(com.android.telephony.flags.Flags.FLAG_PHONE_NUMBER_PARSING_API)
 public final class TelephonyServicesInitializer {
     private static PhoneNumberManagerService sPhoneNumberManagerService;
+    private static Object sOnsServiceInstance;
     private static final String TAG = "TelephonyServicesInitializer";
+
+    private static final String ONS_JAR_PATH =
+            "/apex/com.android.telephonycore/javalib/ons-lib.jar";
+    private static final String ONS_CLASS_NAME =
+            "com.android.internal.telephony.ons.OpportunisticNetworkService";
 
     /** Prevent instantiation. */
     private TelephonyServicesInitializer() {}
@@ -71,6 +84,36 @@ public final class TelephonyServicesInitializer {
         } catch (Throwable t) {
             Log.e(TAG, "Error while initializing PhoneNumberManagerService: " + t);
         }
+        if (shouldRegisterOns()) {
+            initializeOns(context);
+        }
+    }
+
+    private static synchronized void initializeOns(Context context) {
+        try {
+            if (sOnsServiceInstance != null) {
+                Log.w(TAG, "OpportunisticNetworkService is already initialized.");
+                return;
+            }
+            File file = new File(ONS_JAR_PATH);
+            if (!file.exists()) {
+                Log.e(TAG, "ONS jar not found in APEX");
+                return;
+            }
+
+            ClassLoader parentClassLoader = TelephonyServicesInitializer.class.getClassLoader();
+            PathClassLoader classLoader = new PathClassLoader(ONS_JAR_PATH, parentClassLoader);
+
+            Class<?> clazz = classLoader.loadClass(ONS_CLASS_NAME);
+            Method method = clazz.getMethod("initialize", Context.class);
+            sOnsServiceInstance = method.invoke(null, context);
+            Log.i(
+                    TAG,
+                    "OpportunisticNetworkService initialized successfully via reflection: "
+                            + sOnsServiceInstance);
+        } catch (Throwable t) {
+            Log.e(TAG, "Error while initializing ONS via reflection: " + t);
+        }
     }
 
     /**
@@ -81,9 +124,26 @@ public final class TelephonyServicesInitializer {
      * <p>If this is called from other places, it throws a {@link IllegalStateException}.
      *
      */
+    @SuppressLint("NewApi")
     public static void registerServiceWrappers() {
         SystemServiceRegistry.registerContextAwareService(
                 Context.TELEPHONY_PHONE_NUMBER_SERVICE,
                 PhoneNumberManager.class, PhoneNumberManager::new);
+
+        if (shouldRegisterOns() && com.android.telephony.flags.Flags.enableOnsMainlineApi()) {
+            SystemServiceRegistry.registerContextAwareService(
+                    Context.TELEPHONY_ONS_SERVICE,
+                    OpportunisticNetworkManager.class, OpportunisticNetworkManager::new);
+        }
+    }
+
+
+
+    private static boolean shouldRegisterOns() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) {
+            return false;
+        }
+        return Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.CINNAMON_BUN_1
+                && com.android.internal.telephony.flags.Flags.useOnsMainline();
     }
 }

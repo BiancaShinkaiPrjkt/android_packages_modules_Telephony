@@ -27,7 +27,7 @@ import java.util.List;
  * ONSConfigInput is data class that passes configuration parameters to
  * {@link OpportunisticNetworkService}.
  */
-public record ONSConfigInput(List<AvailableNetworkInfo> availableNetworkInfos,
+record ONSConfigInput(List<AvailableNetworkInfo> availableNetworkInfos,
                              IUpdateAvailableNetworksCallback availableNetworkCallback,
                              int preferredDataSub, int primarySub) {
     /**
@@ -37,7 +37,7 @@ public record ONSConfigInput(List<AvailableNetworkInfo> availableNetworkInfos,
      * @param availableNetworkInfos A List of AvailableNetworkInfo
      * @param callback              IUpdateAvailableNetworksCallback to receive callback on update
      */
-    public ONSConfigInput(List<AvailableNetworkInfo> availableNetworkInfos,
+    ONSConfigInput(List<AvailableNetworkInfo> availableNetworkInfos,
             IUpdateAvailableNetworksCallback callback) {
         this(availableNetworkInfos, callback, INVALID_SUBSCRIPTION_ID,
                 INVALID_SUBSCRIPTION_ID);

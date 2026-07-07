@@ -16,8 +16,10 @@
 package com.android.telephony.module.tests;
 
 import static org.junit.Assert.assertNotNull;
-import static org.junit.Assume.assumeTrue;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
+import static org.junit.Assume.assumeTrue;
 
 import android.content.Context;
 import android.content.pm.PackageManager;
@@ -25,12 +27,16 @@ import android.os.Build;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+import android.telephony.OpportunisticNetworkManager;
 import android.telephony.TelephonyServicesInitializer;
 
-import androidx.test.InstrumentationRegistry;
+import com.android.internal.telephony.flags.Flags;
+
+import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.filters.SdkSuppress;
 import androidx.test.runner.AndroidJUnit4;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -51,6 +57,16 @@ public class TelephonyServicesInitializerCtsTest {
         mContext = InstrumentationRegistry.getInstrumentation().getContext();
         PackageManager packageManager = mContext.getPackageManager();
         assumeTrue(packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY));
+        InstrumentationRegistry.getInstrumentation()
+                .getUiAutomation()
+                .adoptShellPermissionIdentity();
+    }
+
+    @After
+    public void tearDown() throws Exception {
+        InstrumentationRegistry.getInstrumentation()
+                .getUiAutomation()
+                .dropShellPermissionIdentity();
     }
 
     @Test
@@ -79,5 +95,73 @@ public class TelephonyServicesInitializerCtsTest {
         } catch (Exception e) {
             fail("An unexpected exception was thrown during the test: " + e);
         }
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
+    @RequiresFlagsEnabled(Flags.FLAG_USE_ONS_MAINLINE)
+    public void testInitializeWithContext_initializesOns() {
+        assumeTrue("ONS Mainline requires Cinnamon Bun 1 or higher",
+                Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.CINNAMON_BUN_1);
+        try {
+            TelephonyServicesInitializer.initialize(mContext);
+
+            Field serviceField = TelephonyServicesInitializer.class.getDeclaredField(
+                    "sOnsServiceInstance");
+            serviceField.setAccessible(true);
+            Object serviceInstance = serviceField.get(null);
+
+            assertNotNull("sOnsServiceInstance should be initialized", serviceInstance);
+        } catch (NoSuchFieldException e) {
+            fail("Could not find the internal service field sOnsServiceInstance. " + e);
+        } catch (Exception e) {
+            fail("An unexpected exception was thrown: " + e);
+        }
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
+    @RequiresFlagsEnabled(Flags.FLAG_USE_ONS_MAINLINE)
+    public void testServiceWrappers_onsServiceRegistered() {
+        assumeTrue("ONS Mainline requires Cinnamon Bun 1 or higher",
+                Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.CINNAMON_BUN_1);
+        Object onsService = mContext.getSystemService("ions");
+        assertNotNull("OpportunisticNetworkManager should be registered", onsService);
+        assertTrue("onsService should be an instance of OpportunisticNetworkManager",
+                onsService instanceof OpportunisticNetworkManager);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_USE_ONS_MAINLINE)
+    public void testInitializeWithContext_onOlderSdk_doesNotInitializeOns() {
+        assumeTrue("Only runs on versions prior to Cinnamon Bun 1",
+                Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN
+                || Build.VERSION.SDK_INT_FULL < Build.VERSION_CODES_FULL.CINNAMON_BUN_1);
+        try {
+            TelephonyServicesInitializer.initialize(mContext);
+
+            Field serviceField = TelephonyServicesInitializer.class.getDeclaredField(
+                    "sOnsServiceInstance");
+            serviceField.setAccessible(true);
+            Object serviceInstance = serviceField.get(null);
+
+            assertNull("sOnsServiceInstance should be null on older SDKs",
+                    serviceInstance);
+        } catch (NoSuchFieldException e) {
+            // Field doesn't exist, which is fine.
+        } catch (Exception e) {
+            fail("An unexpected exception was thrown: " + e);
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_USE_ONS_MAINLINE)
+    public void testServiceWrappers_onsServiceNotRegisteredOnOlderSdk() {
+        assumeTrue("Only runs on versions prior to Cinnamon Bun 1",
+                Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN
+                || Build.VERSION.SDK_INT_FULL < Build.VERSION_CODES_FULL.CINNAMON_BUN_1);
+        Object onsService = mContext.getSystemService("ions");
+        assertNull("OpportunisticNetworkManager should NOT be registered on older SDKs",
+                onsService);
     }
 }

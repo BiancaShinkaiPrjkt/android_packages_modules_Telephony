@@ -44,6 +44,7 @@ java_library {
     ],
     static_libs: [
         "telephony_flags_core_java_lib",
+        "telephony_aconfig_flags_lib",
         "ons-aidl-stubs",
     ],
     srcs: [
