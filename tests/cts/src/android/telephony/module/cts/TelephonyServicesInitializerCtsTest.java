@@ -46,6 +46,7 @@ import java.lang.reflect.Field;
 
 @RunWith(AndroidJUnit4.class)
 public class TelephonyServicesInitializerCtsTest {
+    private static final String TELEPHONY_ONS_SERVICE = "ions";
 
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
@@ -125,7 +126,7 @@ public class TelephonyServicesInitializerCtsTest {
     public void testServiceWrappers_onsServiceRegistered() {
         assumeTrue("ONS Mainline requires Cinnamon Bun 1 or higher",
                 Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.CINNAMON_BUN_1);
-        Object onsService = mContext.getSystemService("ions");
+        Object onsService = mContext.getSystemService(TELEPHONY_ONS_SERVICE);
         assertNotNull("OpportunisticNetworkManager should be registered", onsService);
         assertTrue("onsService should be an instance of OpportunisticNetworkManager",
                 onsService instanceof OpportunisticNetworkManager);
@@ -160,7 +161,7 @@ public class TelephonyServicesInitializerCtsTest {
         assumeTrue("Only runs on versions prior to Cinnamon Bun 1",
                 Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN
                 || Build.VERSION.SDK_INT_FULL < Build.VERSION_CODES_FULL.CINNAMON_BUN_1);
-        Object onsService = mContext.getSystemService("ions");
+        Object onsService = mContext.getSystemService(TELEPHONY_ONS_SERVICE);
         assertNull("OpportunisticNetworkManager should NOT be registered on older SDKs",
                 onsService);
     }

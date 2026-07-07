@@ -426,6 +426,12 @@ class ONSProfileSelector {
                 .getAvailableSubscriptionInfoList();
         for (SubscriptionInfo subInfo : subInfoList) {
             if (subId == subInfo.getSubscriptionId()) {
+                if (mEuiccManager == null) {
+                    log("mEuiccManager is null, cannot switch eSIM subscription.");
+                    sendUpdateNetworksCallbackHelper(mNetworkScanCallback,
+                            TelephonyManager.UPDATE_AVAILABLE_NETWORKS_ABORTED);
+                    return;
+                }
                 EuiccManager euiccManager = mEuiccManager.createForCardId(subInfo.getCardId());
                 euiccManager.switchToSubscription(subId, availableSIMPortIndex, replyIntent);
                 break;
@@ -455,6 +461,10 @@ class ONSProfileSelector {
                 continue;
             }
 
+            if (mEuiccManager == null) {
+                log("mEuiccManager is null, eSIM is not supported.");
+                continue;
+            }
             EuiccManager euiccManager = mEuiccManager.createForCardId(uiccCardInfo.getCardId());
             for (UiccPortInfo uiccPortInfo : uiccCardInfo.getPorts()) {
                 logDebug("[getAvailableESIMPortIndex] PortInfo: " + uiccPortInfo.toString());
