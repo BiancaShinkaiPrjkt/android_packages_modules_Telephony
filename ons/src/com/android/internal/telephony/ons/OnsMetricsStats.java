@@ -21,7 +21,8 @@ import static com.android.internal.telephony.ons.OnsStatsLog.*;
 /**
  * Helper class for logging ONS telemetry metrics using auto-generated OnsStatsLog.
  */
-public class OnsMetricsStats {
+class OnsMetricsStats {
+    private OnsMetricsStats() {}
 
     // Constants matching atoms.proto enums for OnsPreferredSubSwitch
     public static final int PREFER_SWITCH_UNKNOWN =

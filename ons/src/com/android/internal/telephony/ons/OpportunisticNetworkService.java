@@ -18,11 +18,11 @@ package com.android.internal.telephony.ons;
 
 import android.annotation.NonNull;
 import android.annotation.Nullable;
+import android.annotation.Hide;
 import android.annotation.PermissionManuallyEnforced;
 import android.annotation.SuppressLint;
 import android.app.ActivityManager;
 import android.app.AppOpsManager;
-import android.app.Service;
 import android.compat.Compatibility;
 import android.compat.annotation.ChangeId;
 import android.compat.annotation.EnabledAfter;
@@ -47,10 +47,12 @@ import android.os.UserHandle;
 import android.os.UserManager;
 import android.telephony.AvailableNetworkInfo;
 import android.telephony.CarrierConfigManager;
+import android.telephony.PreferredDataSubscriptionUpdateException;
 import android.telephony.SubscriptionInfo;
 import android.telephony.SubscriptionManager;
 import android.telephony.TelephonyFrameworkInitializer;
 import android.telephony.TelephonyManager;
+import android.telephony.UpdateAvailableNetworksException;
 import android.util.Log;
 
 import com.android.internal.annotations.GuardedBy;
@@ -79,21 +81,22 @@ import java.util.concurrent.CountDownLatch;
  * - External calls that cannot be posted to a handler must ensure they are locking any accessed
  *   state
  */
-public class OpportunisticNetworkService extends Service {
-    @VisibleForTesting protected Context mContext;
+@Hide
+public class OpportunisticNetworkService {
+    @VisibleForTesting Context mContext;
     private TelephonyManager mTelephonyManager;
-    @VisibleForTesting protected PackageManager mPackageManager;
-    @VisibleForTesting protected SubscriptionManager mSubscriptionManager;
-    private Handler mHandler = null;
+    @VisibleForTesting PackageManager mPackageManager;
+    @VisibleForTesting SubscriptionManager mSubscriptionManager;
+    @VisibleForTesting Handler mHandler = null;
 
     private final Object mLock = new Object();
     @GuardedBy("mLock")
-    @VisibleForTesting protected boolean mIsEnabled;
-    @VisibleForTesting protected ONSProfileSelector mProfileSelector;
+    @VisibleForTesting boolean mIsEnabled;
+    @VisibleForTesting ONSProfileSelector mProfileSelector;
     @GuardedBy("mLock")
     private SharedPreferences mSharedPref;
     @GuardedBy("mLock")
-    @VisibleForTesting protected HashMap<String, ONSConfigInput> mONSConfigInputHashMap;
+    @VisibleForTesting HashMap<String, ONSConfigInput> mONSConfigInputHashMap;
     private int mVendorApiLevel;
 
     private static final String TAG = "ONS";
@@ -104,7 +107,7 @@ public class OpportunisticNetworkService extends Service {
     private static final boolean DBG = true;
     /** Message to indicate sim state update */
     private static final int MSG_SIM_STATE_CHANGE = 1;
-    @VisibleForTesting protected CarrierConfigManager mCarrierConfigManager;
+    @VisibleForTesting CarrierConfigManager mCarrierConfigManager;
     @VisibleForTesting protected UserManager mUserManager;
 
     /**
@@ -132,7 +135,16 @@ public class OpportunisticNetworkService extends Service {
     private final BroadcastReceiver mBroadcastReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
-            mHandler.sendEmptyMessage(MSG_SIM_STATE_CHANGE);
+            String action = intent.getAction();
+            if (TelephonyManager.ACTION_SIM_CARD_STATE_CHANGED.equals(action)) {
+                mHandler.sendEmptyMessage(MSG_SIM_STATE_CHANGE);
+            } else if (ONSProfileSelector.ACTION_SUB_SWITCH.equals(action)) {
+                mHandler.post(() -> {
+                    if (mProfileSelector != null) {
+                        mProfileSelector.onSubSwitchComplete(intent);
+                    }
+                });
+            }
         }
     };
 
@@ -152,7 +164,19 @@ public class OpportunisticNetworkService extends Service {
         };
     }
 
-    private void startWorkerThreadAndInit() {
+    private OpportunisticNetworkService() {}
+
+    public static OpportunisticNetworkService initialize(Context context) {
+        OpportunisticNetworkService service = new OpportunisticNetworkService();
+        service.startWorkerThreadAndInit(context);
+        return service;
+    }
+
+    public IBinder getBinder() {
+        return mBinder;
+    }
+
+    private void startWorkerThreadAndInit(Context context) {
         Thread thread;
         CountDownLatch initLatch = Flags.onsHandlerThread() ? new CountDownLatch(1) : null;
         if (Flags.onsHandlerThread()) {
@@ -160,7 +184,7 @@ public class OpportunisticNetworkService extends Service {
                 @Override
                 protected void onLooperPrepared() {
                     try {
-                        initialize(getBaseContext());
+                        initializeInternal(context);
                     } catch (Throwable t) {
                         log(t.getLocalizedMessage());
                     } finally {
@@ -176,7 +200,7 @@ public class OpportunisticNetworkService extends Service {
                     super.run();
                     Looper.prepare();
                     Looper looper = Looper.myLooper();
-                    initialize(getBaseContext());
+                    initializeInternal(context);
                     synchronized (this) {
                         this.notifyAll();
                     }
@@ -342,7 +366,8 @@ public class OpportunisticNetworkService extends Service {
             } else {
                 if (getCarrierAppConfig() != null) {
                     sendSetOpptCallbackHelper(callback,
-                        TelephonyManager.SET_OPPORTUNISTIC_SUB_VALIDATION_FAILED);
+                            PreferredDataSubscriptionUpdateException
+                                    .SET_OPPORTUNISTIC_SUB_VALIDATION_FAILED);
                     return;
                 }
             }
@@ -479,11 +504,12 @@ public class OpportunisticNetworkService extends Service {
                 log("Carrier app should not pass more than one subscription");
                 if (Compatibility.isChangeEnabled(CALLBACK_ON_MORE_ERROR_CODE_CHANGE)) {
                     sendUpdateNetworksCallbackHelper(callbackStub,
-                            TelephonyManager
+                            UpdateAvailableNetworksException
                                     .UPDATE_AVAILABLE_NETWORKS_MULTIPLE_NETWORKS_NOT_SUPPORTED);
                 } else {
                     sendUpdateNetworksCallbackHelper(callbackStub,
-                            TelephonyManager.UPDATE_AVAILABLE_NETWORKS_INVALID_ARGUMENTS);
+                            UpdateAvailableNetworksException
+                                    .UPDATE_AVAILABLE_NETWORKS_INVALID_ARGUMENTS);
                 }
                 return false;
             }
@@ -502,11 +528,12 @@ public class OpportunisticNetworkService extends Service {
                 log("No opportunistic subscriptions received");
                 if (Compatibility.isChangeEnabled(CALLBACK_ON_MORE_ERROR_CODE_CHANGE)) {
                     sendUpdateNetworksCallbackHelper(callbackStub,
-                            TelephonyManager
+                            UpdateAvailableNetworksException
                                     .UPDATE_AVAILABLE_NETWORKS_NO_OPPORTUNISTIC_SUB_AVAILABLE);
                 } else {
                     sendUpdateNetworksCallbackHelper(callbackStub,
-                            TelephonyManager.UPDATE_AVAILABLE_NETWORKS_INVALID_ARGUMENTS);
+                            UpdateAvailableNetworksException
+                                    .UPDATE_AVAILABLE_NETWORKS_INVALID_ARGUMENTS);
                 }
                 return false;
             }
@@ -558,66 +585,15 @@ public class OpportunisticNetworkService extends Service {
         }
     };
 
-    @Override
-    public IBinder onBind(Intent intent) {
-        return mBinder;
-    }
-
-    @Override
-    @SuppressLint("NewApi")
-    public void onCreate() {
-        startWorkerThreadAndInit();
-
-        // register the service
-        ServiceRegisterer opportunisticNetworkServiceRegisterer = TelephonyFrameworkInitializer
-                .getTelephonyServiceManager()
-                .getOpportunisticNetworkServiceRegisterer();
-        if (opportunisticNetworkServiceRegisterer.get() == null) {
-            opportunisticNetworkServiceRegisterer.publishBinderService(mBinder);
-        }
-    }
-
-    @Override
-    public int onStartCommand(Intent intent, int flags, int startId) {
-        mHandler.post(new Runnable() {
-
-            private Intent mIntent = null;
-            Runnable setIntent(Intent intent) {
-                mIntent = intent;
-                return this;
-            }
-
-            @Override
-            public void run() {
-                if (mIntent == null) {
-                    return;
-                }
-
-                String action = mIntent.getAction();
-                if (action == null) {
-                    return;
-                }
-
-                switch (action) {
-                    case ONSProfileSelector.ACTION_SUB_SWITCH: {
-                        if (mProfileSelector != null) {
-                            mProfileSelector.onSubSwitchComplete(mIntent);
-                        }
-                    }
-                    break;
-                }
-            }
-        }.setIntent(intent));
-
-        return START_STICKY;
-    }
-
-    @Override
-    public void onDestroy() {
-        super.onDestroy();
+    @VisibleForTesting
+    public void destroy() {
         log("Destroyed Successfully...");
-        mHandler.getLooper().quitSafely();
-
+        if (mHandler != null && mHandler.getLooper() != null) {
+            mHandler.getLooper().quitSafely();
+        }
+        if (mContext != null && mBroadcastReceiver != null) {
+            mContext.unregisterReceiver(mBroadcastReceiver);
+        }
         if (mCarrierConfigManager != null && mCarrierConfigChangeListener != null) {
             mCarrierConfigManager.unregisterCarrierConfigChangeListener(
                     mCarrierConfigChangeListener);
@@ -631,7 +607,8 @@ public class OpportunisticNetworkService extends Service {
      * @param context context instance
      */
     @VisibleForTesting
-    protected void initialize(Context context) {
+    @SuppressLint("NewApi")
+    protected void initializeInternal(Context context) {
         mContext = context;
         createMsgHandler();
         mTelephonyManager = mContext.getSystemService(TelephonyManager.class);
@@ -641,8 +618,13 @@ public class OpportunisticNetworkService extends Service {
         mSubscriptionManager = (SubscriptionManager) mContext.getSystemService(
                 Context.TELEPHONY_SUBSCRIPTION_SERVICE);
         mONSConfigInputHashMap = new HashMap<String, ONSConfigInput>();
-        mContext.registerReceiver(mBroadcastReceiver,
-            new IntentFilter(TelephonyManager.ACTION_SIM_CARD_STATE_CHANGED));
+
+        IntentFilter intentFilter = new IntentFilter();
+        intentFilter.addAction(TelephonyManager.ACTION_SIM_CARD_STATE_CHANGED);
+        intentFilter.addAction(ONSProfileSelector.ACTION_SUB_SWITCH);
+        mContext.registerReceiver(mBroadcastReceiver, intentFilter,
+                Context.RECEIVER_NOT_EXPORTED);
+
         enableOpportunisticNetwork(getPersistentEnableState());
         mCarrierConfigManager = mContext.getSystemService(CarrierConfigManager.class);
         if (mCarrierConfigManager != null) {
@@ -654,6 +636,16 @@ public class OpportunisticNetworkService extends Service {
         mPackageManager = mContext.getPackageManager();
         mVendorApiLevel = SystemProperties.getInt(
                 "ro.vendor.api_level", Build.VERSION.DEVICE_INITIAL_SDK_INT);
+
+        // register the service
+        if (com.android.telephony.flags.Flags.enableOnsMainlineApi()) {
+            ServiceRegisterer opportunisticNetworkServiceRegisterer = TelephonyFrameworkInitializer
+                    .getTelephonyServiceManager()
+                    .getOpportunisticNetworkServiceRegisterer();
+            if (opportunisticNetworkServiceRegisterer.get() == null) {
+                opportunisticNetworkServiceRegisterer.publishBinderService(mBinder);
+            }
+        }
     }
 
     /**
@@ -956,7 +948,6 @@ public class OpportunisticNetworkService extends Service {
      * @param pw Print writer
      * @param args Arguments
      */
-    @Override
     public void dump(@NonNull FileDescriptor fd, @NonNull PrintWriter pw,
             @NonNull String[] args) {
         mContext.enforceCallingOrSelfPermission(android.Manifest.permission.DUMP,

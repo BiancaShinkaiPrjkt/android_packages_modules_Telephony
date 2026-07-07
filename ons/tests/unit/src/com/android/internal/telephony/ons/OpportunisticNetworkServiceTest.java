@@ -23,12 +23,14 @@ import static org.junit.Assert.fail;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.anyInt;
+import static org.mockito.Mockito.timeout;
 
 import android.compat.testing.PlatformCompatChangeRule;
 import android.content.BroadcastReceiver;
@@ -64,6 +66,8 @@ import org.mockito.Mock;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 @RunWith(AndroidJUnit4.class)
 public class OpportunisticNetworkServiceTest extends ONSBaseTest {
@@ -131,40 +135,16 @@ public class OpportunisticNetworkServiceTest extends ONSBaseTest {
     private void initONS() {
         pkgForDebug = mContext != null ? mContext.getOpPackageName() : "<unknown>";
         pkgForFeature = mContext != null ? mContext.getAttributionTag() : null;
-        new Thread(new Runnable() {
-            @Override
-            public void run() {
-                Looper.prepare();
-                mOpportunisticNetworkService = new OpportunisticNetworkService();
-                mOpportunisticNetworkService.initialize(mContext);
-                try {
-                    replaceInstance(OpportunisticNetworkService.class, "mTelephonyManager",
-                            mOpportunisticNetworkService, mMockTelephonyManager);
-                } catch (Exception e) {
-                    Log.e(TAG, "Failed to replace mTelephonyManager", e);
-                }
-                mOpportunisticNetworkService.mSubscriptionManager = mSubscriptionManager;
-                mOpportunisticNetworkService.mPackageManager = mPackageManager;
-                for (int retry = 2; retry > 0; retry--) {
-
-                    iOpportunisticNetworkService = (IOns) mOpportunisticNetworkService.onBind(null);
-
-                    if (iOpportunisticNetworkService != null) {
-                        break;
-                    }
-
-                    try {
-                        Thread.sleep(100);
-                    } catch (Exception e) {
-                        Log.e(TAG, e.toString());
-                    }
-                }
-                mLooper = Looper.myLooper();
-                setReady(true);
-                Looper.loop();
-            }
-        }).start();
-        waitUntilReady(300);
+        mOpportunisticNetworkService = OpportunisticNetworkService.initialize(mContext);
+        try {
+            replaceInstance(OpportunisticNetworkService.class, "mTelephonyManager",
+                    mOpportunisticNetworkService, mMockTelephonyManager);
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to replace mTelephonyManager", e);
+        }
+        mOpportunisticNetworkService.mSubscriptionManager = mSubscriptionManager;
+        mOpportunisticNetworkService.mPackageManager = mPackageManager;
+        iOpportunisticNetworkService = (IOns) mOpportunisticNetworkService.getBinder();
 
         // In order not to affect the existing implementation, define a telephony feature
         when(mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_DATA))
@@ -176,11 +156,7 @@ public class OpportunisticNetworkServiceTest extends ONSBaseTest {
     @After
     public void tearDown() throws Exception {
         if (mOpportunisticNetworkService != null) {
-            mOpportunisticNetworkService.onDestroy();
-        }
-        if (mLooper != null) {
-            mLooper.quit();
-            mLooper.getThread().join();
+            mOpportunisticNetworkService.destroy();
         }
     }
 
@@ -272,7 +248,7 @@ public class OpportunisticNetworkServiceTest extends ONSBaseTest {
 
         runUntilReady(() -> {
             try {
-                IOns onsBinder = (IOns) mOpportunisticNetworkService.onBind(null);
+                IOns onsBinder = IOns.Stub.asInterface(mOpportunisticNetworkService.getBinder());
                 onsBinder.setPreferredDataSubscriptionId(
                         SubscriptionManager.DEFAULT_SUBSCRIPTION_ID, false, mSetOpptDataCallback,
                         pkgForDebug);
@@ -714,6 +690,40 @@ public class OpportunisticNetworkServiceTest extends ONSBaseTest {
         waitUntilReady();
         verify(mockProfileSelector)
                 .startProfileSelection(availableNetworkInfos, mUpdateAvailableNetworksCallback);
+    }
+
+    @Test
+    public void testSubSwitchBroadcastReceived() throws Exception {
+        mOpportunisticNetworkService.mProfileSelector = mockProfileSelector;
+        clearInvocations(mockProfileSelector);
+
+        CountDownLatch latch = new CountDownLatch(1);
+        doAnswer(invocation -> {
+            latch.countDown();
+            return null;
+        }).when(mockProfileSelector).onSubSwitchComplete(any());
+
+        Intent intent = new Intent(ONSProfileSelector.ACTION_SUB_SWITCH);
+        intent.putExtra("sequenceId", 1);
+        intent.putExtra("subId", 1);
+        intent.setPackage(mContext.getPackageName());
+        mContext.sendBroadcast(intent);
+        flushLooper(Looper.getMainLooper());
+        flushHandler(mOpportunisticNetworkService.mHandler);
+
+        assertTrue("Broadcast not received within timeout", latch.await(5, TimeUnit.SECONDS));
+        verify(mockProfileSelector).onSubSwitchComplete(any());
+    }
+
+    private void flushLooper(Looper looper) throws InterruptedException {
+        flushHandler(new Handler(looper));
+    }
+
+    private void flushHandler(Handler handler) throws InterruptedException {
+        if (handler == null) return;
+        CountDownLatch latch = new CountDownLatch(1);
+        handler.post(latch::countDown);
+        latch.await();
     }
 
     private void replaceInstance(final Class c, final String instanceName, final Object obj,

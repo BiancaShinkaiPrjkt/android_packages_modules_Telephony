@@ -19,7 +19,9 @@ package {
 
 filegroup {
     name: "framework-telephony-module-sources",
-    srcs: ["java/**/*.java"],
+    srcs: [
+        "java/**/*.java",
+    ] + [":framework-ons-sources"],
     visibility: [
         "//packages/modules/Telephony:__subpackages__",
         "//frameworks/base:__subpackages__",
@@ -84,6 +86,7 @@ java_sdk_library {
     ],
     static_libs: [
         "telephony_aconfig_flags_lib",
+        "telephony_flags_core_java_lib",
         "framework-telephony-aidl-stubs",
         "telephony_libphonenumber_nogeocoder",
         "service-entitlement",

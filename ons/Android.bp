@@ -44,6 +44,7 @@ java_library {
     ],
     static_libs: [
         "telephony_flags_core_java_lib",
+        "telephony_aconfig_flags_lib",
         "ons-aidl-stubs",
     ],
     srcs: [
@@ -63,4 +64,14 @@ genrule {
     tools: ["stats-log-api-gen"],
     cmd: "$(location stats-log-api-gen) --java $(out) --module ons --javaPackage com.android.internal.telephony.ons --javaClass OnsStatsLog",
     out: ["com/android/internal/telephony/ons/OnsStatsLog.java"],
+}
+
+filegroup {
+    name: "framework-ons-sources",
+    srcs: [
+        "framework/java/**/*.java",
+    ],
+    visibility: [
+        "//packages/modules/Telephony:__subpackages__",
+    ],
 }
