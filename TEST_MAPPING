@@ -5,6 +5,12 @@
     },
     {
       "name": "TelephonyModuleTests"
+    },
+    {
+      "name": "CtsOnsTestCases"
+    },
+    {
+      "name": "ONSModuleTests"
     }
   ],
   "telephony-mainline-presubmit": [
@@ -13,6 +19,12 @@
     },
     {
       "name": "TelephonyModuleTests"
+    },
+    {
+      "name": "CtsOnsTestCases"
+    },
+    {
+      "name": "ONSModuleTests"
     }
   ]
 }
