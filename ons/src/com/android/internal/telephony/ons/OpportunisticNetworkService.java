@@ -955,6 +955,7 @@ public class OpportunisticNetworkService {
         final long token = Binder.clearCallingIdentity();
         try {
             pw.println(OpportunisticNetworkService.class.getSimpleName() + ":");
+            pw.println("  Mainline: true");
             pw.println("  mIsEnabled = " + getEnableState());
             if (mProfileSelector != null) {
                 mProfileSelector.dump(fd, pw, args);
