@@ -32,6 +32,7 @@ import static org.junit.Assume.assumeTrue;
 
 import android.app.AppOpsManager;
 import android.content.BroadcastReceiver;
+import android.os.Build;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -171,6 +172,11 @@ public class OpportunisticNetworkManagerTestOnMockModem {
         assumeTrue("Device does not have TELEPHONY feature", hasTelephonyFeature());
         assumeTrue("Skip tests on non multi-SIM devices", sIsMultiSimDevice);
         assumeTrue("Skip tests because SIM is not hot-swap capable", isSimHotSwapCapable());
+        assumeTrue("Skip test because use_ons_mainline flag is disabled",
+                com.android.internal.telephony.flags.Flags.useOnsMainline());
+        assumeTrue("ONS Mainline requires Cinnamon Bun 1 or higher",
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN
+                && Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.CINNAMON_BUN_1);
 
         mHandlerThread = new HandlerThread("PreferredOpptSubTest");
         mHandlerThread.start();
@@ -190,8 +196,10 @@ public class OpportunisticNetworkManagerTestOnMockModem {
     @After
     public void afterTest() throws Exception {
         if (mHandlerThread != null) {
-            setPreferredOpptDataSubWithShellPermissions(
-                    DEFAULT_SUBSCRIPTION_ID, false, SUCCESS);
+            if (mOnsManager != null) {
+                setPreferredOpptDataSubWithShellPermissions(
+                        DEFAULT_SUBSCRIPTION_ID, false, SUCCESS);
+            }
             mHandlerThread.quitSafely();
             mHandlerThread = null;
             mHandler = null;
