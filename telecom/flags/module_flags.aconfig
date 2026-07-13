@@ -148,7 +148,7 @@ flag {
 # OWNER=breadley TARGET=26Q4
 flag {
   name: "call_metrics_api"
-  is_exported: false
+  is_exported: true
   namespace: "telecom"
   description: "Add a new API to match call metrics across dialer/telecom/telephony"
   bug: "508044607"
