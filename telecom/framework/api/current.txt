@@ -134,6 +134,7 @@ package android.telecom {
     method public android.os.Bundle getIntentExtras();
     method public final int getState();
     method public android.telecom.StatusHints getStatusHints();
+    method @FlaggedApi("android.telecom.flags.call_metrics_api") @IntRange(from=0xffffffff, to=2047) public int getTelemetryId();
     method public int getVideoState();
     method public boolean hasProperty(int);
     method public static boolean hasProperty(int, int);
@@ -390,6 +391,7 @@ package android.telecom {
     method public final android.telecom.PhoneAccountHandle getPhoneAccountHandle();
     method public final int getState();
     method public final android.telecom.StatusHints getStatusHints();
+    method @FlaggedApi("android.telecom.flags.call_metrics_api") @IntRange(from=0xffffffff, to=2047) public final int getTelemetryId();
     method public android.telecom.Connection.VideoProvider getVideoProvider();
     method public int getVideoState();
     method public final boolean isRingbackRequested();
@@ -433,6 +435,7 @@ package android.telecom {
     method public final void setRingbackRequested(boolean);
     method public final void setRinging();
     method public final void setStatusHints(android.telecom.StatusHints);
+    method @FlaggedApi("android.telecom.flags.call_metrics_api") public void setTelemetryId(int);
     method public final void setVideoProvider(android.telecom.Connection, android.telecom.Connection.VideoProvider);
     method public final void setVideoState(android.telecom.Connection, int);
     field public static final long CONNECT_TIME_NOT_SPECIFIED = 0L; // 0x0L
@@ -464,6 +467,7 @@ package android.telecom {
     method public final android.os.Bundle getExtras();
     method public final int getState();
     method public final android.telecom.StatusHints getStatusHints();
+    method @FlaggedApi("android.telecom.flags.call_metrics_api") @IntRange(from=0xffffffff, to=2047) public final int getTelemetryId();
     method public final android.telecom.Connection.VideoProvider getVideoProvider();
     method public final int getVideoState();
     method public void handleRttUpgradeResponse(@Nullable android.telecom.Connection.RttTextStream);
@@ -692,6 +696,7 @@ package android.telecom {
     method public android.os.Bundle getExtras();
     method @Nullable public java.util.List<android.net.Uri> getParticipants();
     method public android.telecom.Connection.RttTextStream getRttTextStream();
+    method @FlaggedApi("android.telecom.flags.call_metrics_api") @IntRange(from=0xffffffff, to=2047) public int getTelemetryId();
     method public int getVideoState();
     method public boolean isAdhocConferenceCall();
     method public boolean isRequestingRtt();
@@ -957,6 +962,7 @@ package android.telecom {
     method public android.telecom.DisconnectCause getDisconnectCause();
     method public android.os.Bundle getExtras();
     method public int getState();
+    method @FlaggedApi("android.telecom.flags.call_metrics_api") @IntRange(from=0xffffffff, to=2047) public int getTelemetryId();
     method public void hold();
     method public void merge();
     method public void playDtmfTone(char);
@@ -1000,6 +1006,7 @@ package android.telecom {
     method public android.os.Bundle getExtras();
     method public int getState();
     method public android.telecom.StatusHints getStatusHints();
+    method @FlaggedApi("android.telecom.flags.call_metrics_api") @IntRange(from=0xffffffff, to=2047) public int getTelemetryId();
     method public android.telecom.RemoteConnection.VideoProvider getVideoProvider();
     method public int getVideoState();
     method public void hold();
