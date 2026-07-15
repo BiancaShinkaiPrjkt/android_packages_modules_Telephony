@@ -307,3 +307,14 @@ flag {
     purpose: PURPOSE_BUGFIX
   }
 }
+
+# OWNER=tjstuart TARGET=26Q4
+flag {
+    name: "migrate_quick_responses_to_telecom_ui"
+    namespace: "telecom"
+    description: "Migrate legacy quick responses from Telecom to TelecomUi on upgrade to prevent data loss."
+    bug: "524080046"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
