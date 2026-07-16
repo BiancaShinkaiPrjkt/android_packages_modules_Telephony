@@ -297,3 +297,13 @@ flag {
         purpose: PURPOSE_BUGFIX
     }
 }
+
+flag {
+  name: "drop_audio_focus_when_ringer_silenced"
+  namespace: "telecom"
+  description: "Ensures Telecom drops audio focus when a call is silenced so media can resume playing."
+  bug: "493566494"
+  metadata {
+    purpose: PURPOSE_BUGFIX
+  }
+}
