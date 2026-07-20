@@ -1148,4 +1148,162 @@ public class ONSProfileSelectorTest extends ONSBaseTest {
 
         assertTrue(cb.mTelemetrySwitchLatency >= 100);
     }
+    @Test
+    public void testGetMccMncCellInfoNr() {
+        initONSProfileSelector();
+        CellInfoNr nrInfo = org.mockito.Mockito.mock(CellInfoNr.class);
+        android.telephony.CellIdentityNr nrIdentity = org.mockito.Mockito.
+                mock(android.telephony.CellIdentityNr.class);
+        doReturn(nrIdentity).when(nrInfo).getCellIdentity();
+        doReturn("310").when(nrIdentity).getMccString();
+        doReturn("210").when(nrIdentity).getMncString();
+
+        assertEquals("310", mONSProfileSelector.getMcc(nrInfo));
+        assertEquals("210", mONSProfileSelector.getMnc(nrInfo));
+    }
+
+    @Test
+    public void testIsOpportunisticSub_Empty() {
+        initONSProfileSelector();
+        addOppSubscriptions(List.of());
+        mONSProfileSelector.updateOppSubs();
+        assertEquals(false, mONSProfileSelector.isOpportunisticSub(5));
+    }
+
+    @Test
+    public void testHasOpportunisticSub_Empty() {
+        initONSProfileSelector();
+        ArrayList<AvailableNetworkInfo> availableNetworks = new ArrayList<>();
+        assertEquals(false, mONSProfileSelector.hasOpportunisticSub(availableNetworks));
+
+        availableNetworks.add(new AvailableNetworkInfo(5, 1, new ArrayList<>(), new ArrayList<>()));
+        addOppSubscriptions(List.of());
+        mONSProfileSelector.updateOppSubs();
+        assertEquals(false, mONSProfileSelector.hasOpportunisticSub(availableNetworks));
+    }
+
+    @Test
+    public void testGetOpportunisticSubInfo_Null() {
+        initONSProfileSelector();
+        addOppSubscriptions(List.of());
+        mONSProfileSelector.updateOppSubs();
+        assertEquals(null, mONSProfileSelector.getOpportunisticSubInfo(5));
+    }
+
+    @Test
+    public void testComparators() {
+        initONSProfileSelector();
+
+        ONSProfileSelector.SortSubInfo sortSubInfo = mONSProfileSelector.new SortSubInfo();
+        SubscriptionInfo sub1 = createMockSubInfo(1, 1, "310", "210", true, true, 1, 1);
+        SubscriptionInfo sub2 = createMockSubInfo(2, 1, "310", "211", true, true, 1, 1);
+        assertTrue(sortSubInfo.compare(sub1, sub2) < 0);
+        assertTrue(sortSubInfo.compare(sub2, sub1) > 0);
+
+        ONSProfileSelector.SortAvailableNetworks sortAvailNet =
+                mONSProfileSelector.new SortAvailableNetworks();
+        AvailableNetworkInfo net1 =
+                new AvailableNetworkInfo(1, 1, new ArrayList<>(), new ArrayList<>());
+        AvailableNetworkInfo net2 =
+                new AvailableNetworkInfo(2, 1, new ArrayList<>(), new ArrayList<>());
+        assertTrue(sortAvailNet.compare(net1, net2) < 0);
+
+        ONSProfileSelector.SortAvailableNetworksInPriority sortPriority = mONSProfileSelector.
+                new SortAvailableNetworksInPriority();
+        AvailableNetworkInfo netHigh = new AvailableNetworkInfo(1,
+                PRIORITY_HIGH, new ArrayList<>(), new ArrayList<>());
+        AvailableNetworkInfo netLow = new AvailableNetworkInfo(2,
+                android.telephony.AvailableNetworkInfo.PRIORITY_LOW,
+                new ArrayList<>(), new ArrayList<>());
+        assertTrue(sortPriority.compare(netHigh, netLow) < 0);
+    }
+
+    @Test
+    public void testRetrieveBestSubscription_SortingBySignalLevel() throws Exception {
+        initONSProfileSelector();
+        android.telephony.CellInfoLte cell1 = org.mockito.Mockito.
+                mock(android.telephony.CellInfoLte.class);
+        android.telephony.CellInfoLte cell2 = org.mockito.Mockito.
+                mock(android.telephony.CellInfoLte.class);
+
+        android.telephony.CellSignalStrengthLte strength1 = org.mockito.Mockito.
+                mock(android.telephony.CellSignalStrengthLte.class);
+        android.telephony.CellSignalStrengthLte strength2 = org.mockito.Mockito.
+                mock(android.telephony.CellSignalStrengthLte.class);
+
+        doReturn(strength1).when(cell1).getCellSignalStrength();
+        doReturn(1).when(strength1).getLevel();
+
+        doReturn(strength2).when(cell2).getCellSignalStrength();
+        doReturn(2).when(strength2).getLevel();
+
+        android.telephony.CellIdentityLte id1 = org.mockito.Mockito.
+                mock(android.telephony.CellIdentityLte.class);
+        android.telephony.CellIdentityLte id2 = org.mockito.Mockito.
+                mock(android.telephony.CellIdentityLte.class);
+        doReturn(id1).when(cell1).getCellIdentity();
+        doReturn("310").when(id1).getMccString();
+        doReturn("210").when(id1).getMncString();
+
+        doReturn(id2).when(cell2).getCellIdentity();
+        doReturn("311").when(id2).getMccString();
+        doReturn("480").when(id2).getMncString();
+
+        List<CellInfo> results = new ArrayList<>();
+        // Important: Adding them in arbitrary order so sorting is hit
+        results.add(cell1);
+        results.add(cell2);
+
+        ArrayList<AvailableNetworkInfo> availableNetworkInfos = new ArrayList<>(
+            List.of(new AvailableNetworkInfo(5, PRIORITY_HIGH, List.of("311480"), List.of())));
+
+        java.lang.reflect.Field networksField = ONSProfileSelector.class.
+                getDeclaredField("mAvailableNetworkInfos");
+        networksField.setAccessible(true);
+        networksField.set(mONSProfileSelector, availableNetworkInfos);
+
+        int bestSub = mONSProfileSelector.retrieveBestSubscription(results);
+        assertEquals(5, bestSub);
+    }
+
+    @Test
+    public void testStartProfileSelection_ActiveSub_NoMccMnc() {
+        initONSProfileSelector();
+        SubscriptionInfo subscriptionInfo =
+                createMockSubInfo(5, 1, "310", "210", true, true, 1, 0);
+        addActiveSubscriptions(List.of(subscriptionInfo));
+        addOppSubscriptions(List.of(subscriptionInfo));
+
+        ArrayList<AvailableNetworkInfo> availableNetworkInfos = new ArrayList<>(List.of(
+                new AvailableNetworkInfo(5, PRIORITY_HIGH, List.of(), List.of())));
+        runUntilReady(
+                () -> {
+                    mONSProfileSelector.updateOppSubs();
+                    mONSProfileSelector.startProfileSelection(
+                            availableNetworkInfos, mUpdateAvailableNetworksCallback);
+                });
+
+        assertEquals(TelephonyManager.UPDATE_AVAILABLE_NETWORKS_SUCCESS, mResult);
+    }
+
+    @Test
+    public void testDump() throws Exception {
+        initONSProfileSelector();
+
+        ArrayList<AvailableNetworkInfo> availableNetworkInfos = new ArrayList<>(List.of(
+                new AvailableNetworkInfo(5, PRIORITY_HIGH, List.of(), List.of())));
+
+        java.lang.reflect.Field networksField = ONSProfileSelector.class
+                .getDeclaredField("mAvailableNetworkInfos");
+        networksField.setAccessible(true);
+        networksField.set(mONSProfileSelector, availableNetworkInfos);
+
+        java.io.StringWriter stringWriter = new java.io.StringWriter();
+        java.io.PrintWriter printWriter = new java.io.PrintWriter(stringWriter);
+        mONSProfileSelector.dump(java.io.FileDescriptor.in, printWriter, new String[0]);
+
+        String output = stringWriter.toString();
+        assertTrue(output.contains("ONSProfileSelector:"));
+        assertTrue(output.contains("mAvailableNetworkInfos:"));
+    }
 }
