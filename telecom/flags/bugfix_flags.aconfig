@@ -288,6 +288,17 @@ flag {
 }
 
 flag {
+    name: "honor_auto_select_multi_sim_suggestions"
+    namespace: "telecom"
+    description: "Honor shouldAutoSelect suggestions in CallsManager even when default suggestions inflate map size greater than 1."
+    bug: "527360790"
+    is_exported: false
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
+}
+
+flag {
   name: "drop_audio_focus_when_ringer_silenced"
   namespace: "telecom"
   description: "Ensures Telecom drops audio focus when a call is silenced so media can resume playing."
@@ -317,4 +328,15 @@ flag {
   metadata {
     purpose: PURPOSE_BUGFIX
   }
+}
+
+# OWNER=grantmenke TARGET=26Q4
+flag {
+    name: "lazy_initialize_call_endpoint_controller"
+    namespace: "telecom"
+    description: "Lazily initialize CallEndpointController to prevent null endpoints during boot or silenced calls."
+    bug: "452398938"
+    metadata {
+        purpose: PURPOSE_BUGFIX
+    }
 }
