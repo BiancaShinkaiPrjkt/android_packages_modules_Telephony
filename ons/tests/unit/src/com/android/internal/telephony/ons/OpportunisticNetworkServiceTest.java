@@ -31,6 +31,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.anyInt;
 import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.mock;
 
 import android.compat.testing.PlatformCompatChangeRule;
 import android.content.BroadcastReceiver;
@@ -713,6 +714,41 @@ public class OpportunisticNetworkServiceTest extends ONSBaseTest {
 
         assertTrue("Broadcast not received within timeout", latch.await(5, TimeUnit.SECONDS));
         verify(mockProfileSelector).onSubSwitchComplete(any());
+    }
+
+    @Test
+    public void testUpdateAvailableNetworks_canManageSubscriptionForInactiveSub_success()
+            throws Exception {
+        int subId = 4;
+        TelephonyManager mockSubTelephonyManager = mock(TelephonyManager.class);
+        doReturn(mockSubTelephonyManager)
+                .when(mMockTelephonyManager).createForSubscriptionId(subId);
+        doReturn(false).when(mockSubTelephonyManager).hasCarrierPrivileges();
+
+        SubscriptionInfo subInfo = mock(SubscriptionInfo.class);
+        doReturn(subId).when(subInfo).getSubscriptionId();
+        doReturn(true).when(mSubscriptionManager).canManageSubscription(subInfo, pkgForDebug);
+        doReturn(subInfo).when(mockProfileSelector).getOpportunisticSubInfo(subId);
+        doReturn(true).when(mockProfileSelector).hasOpportunisticSub(any());
+        mOpportunisticNetworkService.mProfileSelector = mockProfileSelector;
+        ArrayList<SubscriptionInfo> subInfos = new ArrayList<>();
+        subInfos.add(subInfo);
+        doReturn(subInfos).when(mSubscriptionManager).getOpportunisticSubscriptions();
+
+        ArrayList<AvailableNetworkInfo> availableNetworkInfos = new ArrayList<>();
+        ArrayList<String> mccMncs = new ArrayList<>();
+        mccMncs.add("310260");
+        availableNetworkInfos.add(
+                new AvailableNetworkInfo(subId, AvailableNetworkInfo.PRIORITY_HIGH, mccMncs,
+                        new ArrayList<>()));
+
+        setAndAssertEnableState(true);
+        mReady = false;
+        iOpportunisticNetworkService.updateAvailableNetworks(
+                availableNetworkInfos, mUpdateAvailableNetworksCallback, pkgForDebug);
+        waitUntilReady();
+        verify(mockProfileSelector)
+                .startProfileSelection(availableNetworkInfos, mUpdateAvailableNetworksCallback);
     }
 
     private void flushLooper(Looper looper) throws InterruptedException {
