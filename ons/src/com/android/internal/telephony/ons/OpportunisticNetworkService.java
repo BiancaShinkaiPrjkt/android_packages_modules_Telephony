@@ -928,9 +928,14 @@ public class OpportunisticNetworkService {
 
     private boolean canManageSubscription(SubscriptionInfo subInfo, String packageName) {
         if (subInfo == null) return false;
-        return mTelephonyManager.createForSubscriptionId(subInfo.getSubscriptionId())
-                .checkCarrierPrivilegesForPackage(packageName)
-                == TelephonyManager.CARRIER_PRIVILEGE_STATUS_HAS_ACCESS;
+        if (UserManager.isHeadlessSystemUserMode()) {
+            SubscriptionManager subManager = mContext.createContextAsUser(
+                    UserHandle.of(ActivityManager.getCurrentUser()), 0)
+                    .getSystemService(SubscriptionManager.class);
+            return subManager != null && subManager.canManageSubscription(subInfo, packageName);
+        } else {
+            return mSubscriptionManager.canManageSubscription(subInfo, packageName);
+        }
     }
 
     private void log(String msg) {
