@@ -57,6 +57,9 @@ java_library {
     apex_available: [
         "com.android.telephonycore",
     ],
+    lint: {
+        baseline_filename: "lint-baseline.xml",
+    },
 }
 
 genrule {

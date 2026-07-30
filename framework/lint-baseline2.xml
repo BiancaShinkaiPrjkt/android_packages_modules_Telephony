@@ -129,4 +129,15 @@
             column="46"/>
     </issue>
 
+    <issue
+        id="NewApi"
+        message="Call requires API level 37.2 (current min is 37.1): `android.os.TelephonyServiceManager#getOpportunisticNetworkServiceRegisterer`"
+        errorLine1="                .getOpportunisticNetworkServiceRegisterer()"
+        errorLine2="                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/modules/Telephony/ons/framework/java/android/telephony/OpportunisticNetworkManager.java"
+            line="58"
+            column="18"/>
+    </issue>
+
 </issues>
