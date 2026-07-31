@@ -21,6 +21,7 @@ android_test {
     name: "ONSModuleTests",
     team: "trendy_team_fwk_telephony",
     certificate: "platform",
+    test_config: "AndroidTest.xml",
     srcs: ["src/**/*.java"],
     static_libs: [
         "androidx.test.rules",
