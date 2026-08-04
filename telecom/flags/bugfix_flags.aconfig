@@ -12,16 +12,6 @@ flag {
     }
 }
 
-# OWNER=tgunn TARGET=26Q2
-flag {
-  name: "connection_service_bal"
-  namespace: "telecom"
-  description: "Limits background activity launch for a ConnectionService."
-  bug: "168211626"
-  metadata {
-      purpose: PURPOSE_BUGFIX
-    }
-}
 
 # OWNER=arunrajms TARGET=26Q3
 flag {
@@ -339,4 +329,15 @@ flag {
     metadata {
         purpose: PURPOSE_BUGFIX
     }
+}
+
+# OWNER=grantmenke TARGET=26Q4
+flag {
+  name: "allow_voip_disconnect_cause_error"
+  namespace: "telecom"
+  description: "Allow VoIP apps using CallControl to disconnect with DisconnectCause.ERROR and log to metrics."
+  bug: "539920213"
+  metadata {
+    purpose: PURPOSE_BUGFIX
+  }
 }

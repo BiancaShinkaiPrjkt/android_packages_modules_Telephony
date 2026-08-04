@@ -26,6 +26,7 @@ java_defaults {
         "modules-utils-handlerexecutor",
         "telecom_flags_core_java_lib",
         "telecom_module_flags-export-java",
+        "telecom_module_bugfix_flags-java",
     ],
     apex_available: ["//apex_available:platform"],
 }
@@ -44,6 +45,7 @@ java_defaults {
     static_libs: [
         "telecom_flags_core_java_aconfig_java_exported_lib",
         "telecom_module_flags-java",
+        "telecom_module_bugfix_flags-java",
         "modules-utils-list-slice",
     ],
     impl_only_static_libs: [
