@@ -192,3 +192,15 @@ flag {
       purpose: PURPOSE_FEATURE
   }
 }
+
+# OWNER=grantmenke TARGET=27Q2
+flag {
+  name: "oem_call_screening_hook"
+  is_exported: true
+  namespace: "telecom"
+  description: "OEM call screening hook and user enablement setting."
+  bug: "490417593"
+  metadata {
+      purpose: PURPOSE_FEATURE
+  }
+}
