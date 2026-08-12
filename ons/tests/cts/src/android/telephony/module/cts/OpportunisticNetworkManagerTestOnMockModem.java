@@ -133,10 +133,10 @@ public class OpportunisticNetworkManagerTestOnMockModem {
         if (!beforeAllTestsCheck()) return;
 
         createMockModemAndConnectToService();
-        sShouldTearDownSims = true;
 
         if (!shouldTestOpportunisticSubscription()) return;
 
+        sShouldTearDownSims = true;
         // Re-setup SIM cards with profiles that do NOT grant permanent carrier privileges to CTS
         removeSimCard(PRIMARY_SIM_SLOT_INDEX);
         removeSimCard(OPPT_SIM_SLOT_INDEX);
@@ -154,7 +154,9 @@ public class OpportunisticNetworkManagerTestOnMockModem {
 
         if (sShouldTearDownSims) {
             runWithShellPermission(() -> {
-                removeSubGroup(sSubGroupUuid);
+                if (sSubGroupUuid != null) {
+                    removeSubGroup(sSubGroupUuid);
+                }
                 setSubAsOpportunistic(sOpptSubId, false);
                 removeSimCard(OPPT_SIM_SLOT_INDEX);
                 removeSimCard(PRIMARY_SIM_SLOT_INDEX);
