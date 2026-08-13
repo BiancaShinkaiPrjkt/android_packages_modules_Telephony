@@ -26,6 +26,8 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.verify;
 
@@ -52,6 +54,8 @@ import static com.android.internal.telephony.ons.ONSTestUtils.*;
 
 import com.android.internal.telephony.flags.Flags;
 
+import com.android.dx.mockito.inline.extended.ExtendedMockito;
+import com.android.dx.mockito.inline.extended.StaticMockitoSession;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
@@ -835,8 +839,6 @@ public class ONSProfileSelectorTest extends ONSBaseTest {
         initONSProfileSelector();
 
         int portIdx = mONSProfileSelector.getAvailableESIMPortIndex();
-
-        /* one of the opportunistic eSIM port should be selected */
         assertTrue(portIdx == 0 || portIdx == 1);
     }
 
@@ -1306,4 +1308,76 @@ public class ONSProfileSelectorTest extends ONSBaseTest {
         assertTrue(output.contains("ONSProfileSelector:"));
         assertTrue(output.contains("mAvailableNetworkInfos:"));
     }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_ONS_TELEMETRY)
+    public void testLoggingSetOpptCallback_verifiesMetricsLogging() {
+        initONSProfileSelector();
+        StaticMockitoSession mockitoSession =
+            ExtendedMockito.mockitoSession()
+                .mockStatic(OnsMetricsStats.class)
+                .startMocking();
+        try {
+            int testSubId = SubscriptionManager.DEFAULT_SUBSCRIPTION_ID;
+
+            ArgumentCaptor<Consumer<Integer>> callbackCaptor =
+                ArgumentCaptor.forClass(Consumer.class);
+            doNothing().when(mSubscriptionManager).setPreferredDataSubscriptionId(
+                    eq(testSubId), eq(false), any(), callbackCaptor.capture());
+
+            mONSProfileSelector.selectProfileForData(testSubId, false, null);
+
+            Consumer<Integer> callback = callbackCaptor.getAllValues().get(0);
+            assertNotNull(callback);
+            callback.accept(TelephonyManager.SET_OPPORTUNISTIC_SUB_SUCCESS);
+
+            ExtendedMockito.verify(() ->
+                OnsMetricsStats.logPreferredSubSwitch(
+                    eq(OnsMetricsStats.PREFER_SWITCH_SUCCESS),      /* resultCode */
+                    eq(OnsMetricsStats.CALLER_SYSTEM),              /* callerType */
+                    eq(OnsMetricsStats.DIRECTION_CLEAR_PREFERRED),  /* direction */
+                    eq(false),                                      /* isValidationRequested */
+                    eq(-1),                                         /* carrierId */
+                    anyLong(),                                      /* latencyMillis */
+                    eq(0L),                                         /* validationLatencyMillis */
+                    eq(OnsMetricsStats.LOGGING_SOURCE_MAINLINE)     /* loggingSource */
+                )
+            );
+        } finally {
+            mockitoSession.finishMocking();
+        }
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_ONS_TELEMETRY)
+    public void testLoggingUpdateNetworksCallback_verifiesMetricsLogging() {
+        initONSProfileSelector();
+        StaticMockitoSession mockitoSession =
+            ExtendedMockito.mockitoSession()
+                .mockStatic(OnsMetricsStats.class)
+                .startMocking();
+        try {
+            mONSProfileSelector.startProfileSelection(null, null);
+
+            ExtendedMockito.verify(() ->
+                OnsMetricsStats.logUpdateAvailableNetworks(
+                    eq(OnsMetricsStats.UPDATE_NET_INVALID_ARGUMENTS),/* resultCode */
+                    eq(OnsMetricsStats.CALLER_SYSTEM),              /* callerType */
+                    anyLong(),                                      /* latencyMillis */
+                    eq(-1),                                         /* carrierId */
+                    eq(false),                                      /* scanOccurred */
+                    eq(0L),                                         /* scanLatencyMillis */
+                    eq(OnsMetricsStats.BAND_UNKNOWN),               /* bandScanned */
+                    eq(0),                                          /* cellsScanned */
+                    eq(0),                                          /* cellsMatched */
+                    eq(0L),                                         /* switchLatencyMillis */
+                    eq(false),                                      /* switchOccurred */
+                    eq(OnsMetricsStats.LOGGING_SOURCE_MAINLINE)     /* loggingSource */
+                )
+            );
+        } finally {
+            mockitoSession.finishMocking();
+        }
+    }
+
 }
