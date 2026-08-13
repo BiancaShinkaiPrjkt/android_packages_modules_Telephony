@@ -237,4 +237,125 @@
             column="25"/>
     </issue>
 
+    <issue
+        id="FlaggedApi"
+        message="Field `BIND_FOREGROUND_SERVICE` is a flagged API and should be inside an `if (flags.enableOnDeviceIntelligenceModule())` check (or annotate the surrounding method `bindCallDiagnosticService` with `@RequiresFlag(flags.enable_on_device_intelligence_module) to transfer requirement to caller`)"
+        errorLine1="                Context.BIND_AUTO_CREATE | Context.BIND_FOREGROUND_SERVICE,"
+        errorLine2="                                                   ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/services/Telecomm/src/com/android/server/telecom/CallDiagnosticServiceController.java"
+            line="432"
+            column="52"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Field `BIND_FOREGROUND_SERVICE` is a flagged API and should be inside an `if (flags.enableOnDeviceIntelligenceModule())` check (or annotate the surrounding method `process` with `@RequiresFlag(flags.enable_on_device_intelligence_module) to transfer requirement to caller`)"
+        errorLine1="                    Context.BIND_AUTO_CREATE | Context.BIND_FOREGROUND_SERVICE"
+        errorLine2="                                                       ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/services/Telecomm/src/com/android/server/telecom/callredirection/CallRedirectionProcessor.java"
+            line="85"
+            column="56"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Field `BIND_FOREGROUND_SERVICE` is a flagged API and should be inside an `if (flags.enableOnDeviceIntelligenceModule())` check (or annotate the surrounding method `bindCallScreeningService` with `@RequiresFlag(flags.enable_on_device_intelligence_module) to transfer requirement to caller`)"
+        errorLine1="                Context.BIND_AUTO_CREATE | Context.BIND_FOREGROUND_SERVICE"
+        errorLine2="                                                   ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/services/Telecomm/src/com/android/server/telecom/CallScreeningServiceHelper.java"
+            line="255"
+            column="52"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Field `BIND_FOREGROUND_SERVICE` is a flagged API and should be inside an `if (flags.enableOnDeviceIntelligenceModule())` check (or annotate the surrounding method `processTransaction` with `@RequiresFlag(flags.enable_on_device_intelligence_module) to transfer requirement to caller`)"
+        errorLine1="                    | Context.BIND_FOREGROUND_SERVICE"
+        errorLine2="                              ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/services/Telecomm/src/com/android/server/telecom/CallStreamingController.java"
+            line="244"
+            column="31"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Method `createForAllUserProfiles()` is a flagged API and should be inside an `if (Flags.enforceSubscriptionUserFilter())` check (or annotate the surrounding method `startOutgoingCall` with `@RequiresFlag(Flags.FLAG_ENFORCE_SUBSCRIPTION_USER_FILTER) to transfer requirement to caller`)"
+        errorLine1="                            sm = sm.createForAllUserProfiles();"
+        errorLine2="                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/services/Telecomm/src/com/android/server/telecom/CallsManager.java"
+            line="2257"
+            column="34"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Field `BIND_FOREGROUND_SERVICE` is a flagged API and should be inside an `if (flags.enableOnDeviceIntelligenceModule())` check (or annotate the surrounding method `connect` with `@RequiresFlag(flags.enable_on_device_intelligence_module) to transfer requirement to caller`)"
+        errorLine1="                    Context.BIND_AUTO_CREATE | Context.BIND_FOREGROUND_SERVICE"
+        errorLine2="                                                       ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/services/Telecomm/src/com/android/server/telecom/InCallController.java"
+            line="420"
+            column="56"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Field `BIND_FOREGROUND_SERVICE` is a flagged API and should be inside an `if (flags.enableOnDeviceIntelligenceModule())` check (or annotate the surrounding method `bindLocalVoicemailService` with `@RequiresFlag(flags.enable_on_device_intelligence_module) to transfer requirement to caller`)"
+        errorLine1="                Context.BIND_AUTO_CREATE | Context.BIND_FOREGROUND_SERVICE,"
+        errorLine2="                                                   ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/services/Telecomm/src/com/android/server/telecom/LocalVoicemailController.java"
+            line="688"
+            column="52"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Method `createForAllUserProfiles()` is a flagged API and should be inside an `if (Flags.enforceSubscriptionUserFilter())` check (or annotate the surrounding method `PhoneAccountRegistrar` with `@RequiresFlag(Flags.FLAG_ENFORCE_SUBSCRIPTION_USER_FILTER) to transfer requirement to caller`)"
+        errorLine1="            subscriptionManager = subscriptionManager.createForAllUserProfiles();"
+        errorLine2="                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/services/Telecomm/src/com/android/server/telecom/PhoneAccountRegistrar.java"
+            line="238"
+            column="35"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Method `createForAllUserProfiles()` is a flagged API and should be inside an `if (Flags.enforceSubscriptionUserFilter())` check (or annotate the surrounding method `sendOutgoingEmergencyCallEvent` with `@RequiresFlag(Flags.FLAG_ENFORCE_SUBSCRIPTION_USER_FILTER) to transfer requirement to caller`)"
+        errorLine1="                    subscriptionManager = subscriptionManager.createForAllUserProfiles();"
+        errorLine2="                                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/services/Telecomm/src/com/android/server/telecom/PhoneStateBroadcaster.java"
+            line="190"
+            column="43"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Field `BIND_FOREGROUND_SERVICE` is a flagged API and should be inside an `if (flags.enableOnDeviceIntelligenceModule())` check (or annotate the surrounding method `bind` with `@RequiresFlag(flags.enable_on_device_intelligence_module) to transfer requirement to caller`)"
+        errorLine1="                int bindingFlags = Context.BIND_AUTO_CREATE | Context.BIND_FOREGROUND_SERVICE;"
+        errorLine2="                                                                      ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/services/Telecomm/src/com/android/server/telecom/ServiceBinder.java"
+            line="91"
+            column="71"/>
+    </issue>
+
+    <issue
+        id="FlaggedApi"
+        message="Field `BIND_FOREGROUND_SERVICE` is a flagged API and should be inside an `if (flags.enableOnDeviceIntelligenceModule())` check (or annotate the surrounding method `bindToAppsConnectionServiceForBackgroundActivityStart` with `@RequiresFlag(flags.enable_on_device_intelligence_module) to transfer requirement to caller`)"
+        errorLine1="        final int bindingFlags = Context.BIND_AUTO_CREATE | Context.BIND_FOREGROUND_SERVICE"
+        errorLine2="                                                                    ~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/services/Telecomm/src/com/android/server/telecom/callsequencing/voip/VoipCallMonitor.java"
+            line="308"
+            column="69"/>
+    </issue>
+
 </issues>
