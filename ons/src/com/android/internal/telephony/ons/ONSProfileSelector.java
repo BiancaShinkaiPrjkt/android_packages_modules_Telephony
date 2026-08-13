@@ -1177,7 +1177,8 @@ class ONSProfileSelector {
                     mIsValidationRequested,
                     mCarrierId,
                     latencyMillis,
-                    validationLatencyMillis
+                    validationLatencyMillis,
+                    OnsMetricsStats.LOGGING_SOURCE_MAINLINE
             );
         }
     }
@@ -1227,7 +1228,8 @@ class ONSProfileSelector {
                         mTelemetryCellsScanned,
                         mTelemetryCellsMatched,
                         mTelemetrySwitchLatency,
-                        mTelemetrySwitchOccurred);
+                        mTelemetrySwitchOccurred,
+                        OnsMetricsStats.LOGGING_SOURCE_MAINLINE);
             }
 
             if (mClientCallback != null) {
