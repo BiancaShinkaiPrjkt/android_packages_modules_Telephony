@@ -91,6 +91,15 @@ class OnsMetricsStats {
             ONS_UPDATE_AVAILABLE_NETWORKS_COMPLETE__BAND_SCANNED__BAND_NR_BAND71;
     public static final int BAND_BOTH =
             ONS_UPDATE_AVAILABLE_NETWORKS_COMPLETE__BAND_SCANNED__BAND_BOTH;
+
+    // Constants matching atoms.proto enums for LoggingSource
+    public static final int LOGGING_SOURCE_UNKNOWN =
+            ONS_PREFERRED_SUB_SWITCH__LOGGING_SOURCE__LOGGING_SOURCE_UNKNOWN;
+    public static final int LOGGING_SOURCE_MAINLINE =
+            ONS_PREFERRED_SUB_SWITCH__LOGGING_SOURCE__LOGGING_SOURCE_MAINLINE;
+    public static final int LOGGING_SOURCE_PLATFORM =
+            ONS_PREFERRED_SUB_SWITCH__LOGGING_SOURCE__LOGGING_SOURCE_PLATFORM;
+
     public static final int BAND_OTHER =
             ONS_UPDATE_AVAILABLE_NETWORKS_COMPLETE__BAND_SCANNED__BAND_OTHER;
 
@@ -104,7 +113,8 @@ class OnsMetricsStats {
             boolean isValidationRequested,
             int carrierId,
             long latencyMillis,
-            long validationLatencyMillis) {
+            long validationLatencyMillis,
+            int loggingSource) {
         write(
                 ONS_PREFERRED_SUB_SWITCH,
                 resultCode,
@@ -113,7 +123,8 @@ class OnsMetricsStats {
                 isValidationRequested,
                 carrierId,
                 latencyMillis,
-                validationLatencyMillis);
+                validationLatencyMillis,
+                loggingSource);
     }
 
     /**
@@ -130,7 +141,8 @@ class OnsMetricsStats {
             int cellsScanned,
             int cellsMatched,
             long switchLatencyMillis,
-            boolean switchOccurred) {
+            boolean switchOccurred,
+            int loggingSource) {
         write(
                 ONS_UPDATE_AVAILABLE_NETWORKS_COMPLETE,
                 resultCode,
@@ -143,6 +155,7 @@ class OnsMetricsStats {
                 cellsScanned,
                 cellsMatched,
                 switchLatencyMillis,
-                switchOccurred);
+                switchOccurred,
+                loggingSource);
     }
 }
