@@ -351,3 +351,14 @@ flag {
     purpose: PURPOSE_BUGFIX
   }
 }
+
+# OWNER=breadley TARGET=26Q4
+flag {
+  name: "async_telecom_ui_enablement"
+  namespace: "telecom"
+  description: "Offload TelecomUi package enablement to background thread to prevent watchdog timeout during startup"
+  bug: "524316642"
+  metadata {
+    purpose: PURPOSE_BUGFIX
+  }
+}
