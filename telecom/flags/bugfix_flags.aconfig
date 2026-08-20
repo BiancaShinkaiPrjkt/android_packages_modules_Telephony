@@ -330,16 +330,6 @@ flag {
   }
 }
 
-flag {
-  name: "use_remote_connection_service_for_filtering_results"
-  namespace: "telecom"
-  description: "Use remote connection service for call filtering completion if available."
-  bug: "488345875"
-  metadata {
-      purpose: PURPOSE_BUGFIX
-  }
-}
-
 # OWNER=grantmenke TARGET=26Q4
 flag {
     name: "lazy_initialize_call_endpoint_controller"
