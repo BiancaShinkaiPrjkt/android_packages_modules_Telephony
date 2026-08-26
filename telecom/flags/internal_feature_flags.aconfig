@@ -11,14 +11,3 @@ flag {
       purpose: PURPOSE_FEATURE
   }
 }
-
-# OWNER=tjstuart TARGET=26Q2
-flag {
-  name: "extract_telecom_call_session_metrics"
-  namespace: "telecom"
-  description: "Extract detailed Telecom Call Session metrics for Unified Call Telemetry."
-  bug: "544841862"
-  metadata {
-      purpose: PURPOSE_FEATURE
-  }
-}
