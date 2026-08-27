@@ -362,3 +362,15 @@ flag {
     purpose: PURPOSE_BUGFIX
   }
 }
+
+# OWNER=huiwang TARGET=27Q1
+flag {
+  name: "query_bt_adapter_for_active_device"
+  namespace: "telecom"
+  description: "Query BluetoothAdapter for active devices in getArbitraryBluetoothDevice to prevent fallback preemption during active device switches."
+  bug: "550131778"
+  metadata {
+    purpose: PURPOSE_BUGFIX
+  }
+}
+
