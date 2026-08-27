@@ -453,10 +453,15 @@ package android.telecom {
     method @FlaggedApi("com.android.server.telecom.flags.telecom_resolve_hidden_dependencies") @RequiresPermission(allOf={android.Manifest.permission.READ_PRIVILEGED_PHONE_STATE, android.Manifest.permission.INTERACT_ACROSS_USERS}, conditional=true) public boolean isInSelfManagedCall(@NonNull String, @NonNull android.os.UserHandle);
     method @FlaggedApi("android.telecom.flags.local_voicemail") @RequiresPermission(android.Manifest.permission.READ_PRIVILEGED_PHONE_STATE) public boolean isLocalVoicemailEnabled(@NonNull android.telecom.PhoneAccountHandle);
     method @FlaggedApi("android.telecom.flags.local_voicemail") @RequiresPermission(android.Manifest.permission.READ_PRIVILEGED_PHONE_STATE) public boolean isLocalVoicemailSupported();
+    method @FlaggedApi("android.telecom.flags.oem_call_screening_hook") @RequiresPermission(android.Manifest.permission.READ_PRIVILEGED_PHONE_STATE) public boolean isOemCallScreeningServiceAvailable();
+    method @FlaggedApi("android.telecom.flags.oem_call_screening_hook") @RequiresPermission(android.Manifest.permission.READ_PRIVILEGED_PHONE_STATE) public boolean isOemCallScreeningServiceEnabled();
     method @RequiresPermission(anyOf={android.Manifest.permission.READ_PRIVILEGED_PHONE_STATE, android.Manifest.permission.READ_PHONE_STATE}) public boolean isRinging();
+    method @FlaggedApi("android.telecom.flags.oem_call_screening_hook") @RequiresPermission(android.Manifest.permission.READ_PRIVILEGED_PHONE_STATE) public void registerOemCallScreeningEnabledCallback(@NonNull java.util.concurrent.Executor, @NonNull android.telecom.TelecomManager.OemCallScreeningEnabledCallback);
     method @FlaggedApi("android.telecom.flags.call_connected_indicator_preference") @RequiresPermission(android.Manifest.permission.MODIFY_PHONE_STATE) public void setCallConnectedIndicatorPreference(int);
+    method @FlaggedApi("android.telecom.flags.oem_call_screening_hook") @RequiresPermission(android.Manifest.permission.MODIFY_PHONE_STATE) public void setOemCallScreeningServiceEnabled(boolean);
     method @RequiresPermission(android.Manifest.permission.MODIFY_PHONE_STATE) public void setUserSelectedOutgoingPhoneAccount(@Nullable android.telecom.PhoneAccountHandle);
     method @FlaggedApi("android.telecom.flags.integrated_call_logs_stage2") @RequiresPermission(android.Manifest.permission.MODIFY_PHONE_STATE) public void setVoipCallLogIntegrationEnabled(@NonNull String, boolean);
+    method @FlaggedApi("android.telecom.flags.oem_call_screening_hook") @RequiresPermission(android.Manifest.permission.READ_PRIVILEGED_PHONE_STATE) public void unregisterOemCallScreeningEnabledCallback(@NonNull android.telecom.TelecomManager.OemCallScreeningEnabledCallback);
     field public static final String ACTION_CURRENT_TTY_MODE_CHANGED = "android.telecom.action.CURRENT_TTY_MODE_CHANGED";
     field public static final String ACTION_TTY_PREFERRED_MODE_CHANGED = "android.telecom.action.TTY_PREFERRED_MODE_CHANGED";
     field @FlaggedApi("android.telecom.flags.call_connected_indicator_preference") public static final int CALL_CONNECTED_INDICATOR_NONE = 0; // 0x0
@@ -481,6 +486,10 @@ package android.telecom {
     field @Deprecated public static final int TTY_MODE_HCO = 2; // 0x2
     field @Deprecated public static final int TTY_MODE_OFF = 0; // 0x0
     field @Deprecated public static final int TTY_MODE_VCO = 3; // 0x3
+  }
+
+  @FlaggedApi("android.telecom.flags.oem_call_screening_hook") public static interface TelecomManager.OemCallScreeningEnabledCallback {
+    method public void onOemCallScreeningEnabledChanged(boolean);
   }
 
 }
