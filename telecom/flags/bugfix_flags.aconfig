@@ -177,17 +177,6 @@ flag {
     }
 }
 
-# OWNER=grantmenke TARGET=26Q3
-flag {
-  name: "oem_call_screening_hook"
-  namespace: "telecom"
-  description: "Add a hook in CallsManager to bind an OEM-provided CallScreeningService automatically."
-  bug: "490417593"
-  metadata {
-      purpose: PURPOSE_BUGFIX
-  }
-}
-
 # OWNER=pmadapurmath TARGET=26Q3
 flag {
   name: "disconnected_during_hold"
@@ -372,3 +361,15 @@ flag {
     purpose: PURPOSE_BUGFIX
   }
 }
+
+# OWNER=huiwang TARGET=27Q1
+flag {
+  name: "query_bt_adapter_for_active_device"
+  namespace: "telecom"
+  description: "Query BluetoothAdapter for active devices in getArbitraryBluetoothDevice to prevent fallback preemption during active device switches."
+  bug: "550131778"
+  metadata {
+    purpose: PURPOSE_BUGFIX
+  }
+}
+
