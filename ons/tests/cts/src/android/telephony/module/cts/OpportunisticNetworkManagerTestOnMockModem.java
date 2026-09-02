@@ -18,7 +18,6 @@ package android.telephony.module.cts;
 
 import static android.telephony.SubscriptionManager.DEFAULT_SUBSCRIPTION_ID;
 import static android.telephony.SubscriptionManager.INVALID_SUBSCRIPTION_ID;
-import static android.telephony.PreferredDataSubscriptionUpdateException.SET_OPPORTUNISTIC_SUB_INACTIVE_SUBSCRIPTION;
 import static android.telephony.mockmodem.MockSimService.MOCK_SIM_PROFILE_ID_TWN_CHT;
 import static android.telephony.mockmodem.MockSimService.MOCK_SIM_PROFILE_ID_TWN_FET;
 
@@ -27,16 +26,15 @@ import static com.google.common.truth.Truth.assertThat;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeTrue;
 
 import android.app.AppOpsManager;
 import android.content.BroadcastReceiver;
-import android.os.Build;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.OutcomeReceiver;
@@ -48,6 +46,7 @@ import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.telephony.AvailableNetworkInfo;
 import android.telephony.NetworkRegistrationInfo;
+import android.telephony.OpportunisticNetworkException;
 import android.telephony.OpportunisticNetworkManager;
 import android.telephony.PreferredDataSubscriptionUpdateException;
 import android.telephony.SetPreferredDataSubscriptionRequest;
@@ -56,15 +55,14 @@ import android.telephony.SubscriptionManager;
 import android.telephony.TelephonyCallback;
 import android.telephony.TelephonyManager;
 import android.telephony.UpdateAvailableNetworksException;
-import android.telephony.OpportunisticNetworkException;
 import android.telephony.mockmodem.MockModemManager;
 import android.util.Log;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
-import com.android.compatibility.common.util.AppOpsUtils;
 import com.android.compatibility.common.util.ApiTest;
+import com.android.compatibility.common.util.AppOpsUtils;
 import com.android.compatibility.common.util.CarrierPrivilegeUtils;
 import com.android.compatibility.common.util.ShellIdentityUtils;
 import com.android.compatibility.common.util.ThrowingRunnable;
@@ -81,12 +79,11 @@ import org.junit.runner.RunWith;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
-import java.util.concurrent.TimeoutException;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
-import java.util.function.Consumer;
+import java.util.concurrent.TimeoutException;
 import java.util.function.Supplier;
 
 @RunWith(AndroidJUnit4.class)
@@ -176,9 +173,9 @@ public class OpportunisticNetworkManagerTestOnMockModem {
         assumeTrue("Skip tests because SIM is not hot-swap capable", isSimHotSwapCapable());
         assumeTrue("Skip test because use_ons_mainline flag is disabled",
                 com.android.internal.telephony.flags.Flags.useOnsMainline());
-        assumeTrue("ONS Mainline requires Cinnamon Bun 1 or higher",
+        assumeTrue("ONS Mainline requires Cinnamon Bun 2 or higher",
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN
-                && Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.CINNAMON_BUN_1);
+                && Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.CINNAMON_BUN_2);
 
         mHandlerThread = new HandlerThread("PreferredOpptSubTest");
         mHandlerThread.start();

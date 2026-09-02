@@ -16,12 +16,12 @@
 package android.telephony;
 
 import android.annotation.FlaggedApi;
-import android.os.Build;
 import android.annotation.NonNull;
 import android.annotation.SuppressLint;
 import android.annotation.SystemApi;
 import android.app.SystemServiceRegistry;
 import android.content.Context;
+import android.os.Build;
 import android.util.Log;
 
 import com.android.internal.telephony.PhoneNumberManagerService;
@@ -143,7 +143,7 @@ public final class TelephonyServicesInitializer {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) {
             return false;
         }
-        return Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.CINNAMON_BUN_1
+        return Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.CINNAMON_BUN_2
                 && com.android.internal.telephony.flags.Flags.useOnsMainline();
     }
 }
