@@ -21,8 +21,8 @@ import static com.android.telephony.flags.Flags.FLAG_ENABLE_ONS_MAINLINE_API;
 import android.annotation.FlaggedApi;
 import android.annotation.NonNull;
 import android.annotation.RequiresApi;
-import android.annotation.RequiresNoPermission;
 import android.annotation.RequiresFeature;
+import android.annotation.RequiresNoPermission;
 import android.annotation.RequiresPermission;
 import android.annotation.SystemApi;
 import android.content.Context;
@@ -31,10 +31,11 @@ import android.os.Build;
 import android.os.IBinder;
 import android.os.OutcomeReceiver;
 import android.os.RemoteException;
-import android.os.TelephonyServiceManager;
+
 import com.android.internal.telephony.ons.IOns;
 import com.android.internal.telephony.ons.ISetOpportunisticDataCallback;
 import com.android.internal.telephony.ons.IUpdateAvailableNetworksCallback;
+
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.Executor;
@@ -44,7 +45,7 @@ import java.util.concurrent.Executor;
  */
 @SystemApi(client = SystemApi.Client.MODULE_LIBRARIES)
 @FlaggedApi(FLAG_ENABLE_ONS_MAINLINE_API)
-@RequiresApi(Build.VERSION_CODES_FULL.CINNAMON_BUN_1)
+@RequiresApi(Build.VERSION_CODES_FULL.CINNAMON_BUN_2)
 public class OpportunisticNetworkManager {
     private final Context mContext;
 

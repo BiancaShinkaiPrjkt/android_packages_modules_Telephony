@@ -30,14 +30,15 @@ import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.telephony.OpportunisticNetworkManager;
 import android.telephony.TelephonyServicesInitializer;
 
-import com.android.internal.telephony.flags.Flags;
-
-import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.filters.SdkSuppress;
+import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.runner.AndroidJUnit4;
 
-import org.junit.After;
+import com.android.internal.telephony.flags.Flags;
+
+import org.junit.AfterClass;
 import org.junit.Before;
+import org.junit.BeforeClass;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -53,21 +54,25 @@ public class TelephonyServicesInitializerCtsTest {
 
     private Context mContext;
 
-    @Before
-    public void setUp() throws Exception {
-        mContext = InstrumentationRegistry.getInstrumentation().getContext();
-        PackageManager packageManager = mContext.getPackageManager();
-        assumeTrue(packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY));
+    @BeforeClass
+    public static void beforeClass() throws Exception {
         InstrumentationRegistry.getInstrumentation()
                 .getUiAutomation()
                 .adoptShellPermissionIdentity();
     }
 
-    @After
-    public void tearDown() throws Exception {
+    @AfterClass
+    public static void afterClass() throws Exception {
         InstrumentationRegistry.getInstrumentation()
                 .getUiAutomation()
                 .dropShellPermissionIdentity();
+    }
+
+    @Before
+    public void setUp() throws Exception {
+        mContext = InstrumentationRegistry.getInstrumentation().getContext();
+        PackageManager packageManager = mContext.getPackageManager();
+        assumeTrue(packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY));
     }
 
     @Test
@@ -102,8 +107,8 @@ public class TelephonyServicesInitializerCtsTest {
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
     @RequiresFlagsEnabled(Flags.FLAG_USE_ONS_MAINLINE)
     public void testInitializeWithContext_initializesOns() {
-        assumeTrue("ONS Mainline requires Cinnamon Bun 1 or higher",
-                Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.CINNAMON_BUN_1);
+        assumeTrue("ONS Mainline requires Cinnamon Bun 2 or higher",
+                Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.CINNAMON_BUN_2);
         try {
             TelephonyServicesInitializer.initialize(mContext);
 
@@ -124,8 +129,8 @@ public class TelephonyServicesInitializerCtsTest {
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
     @RequiresFlagsEnabled(Flags.FLAG_USE_ONS_MAINLINE)
     public void testServiceWrappers_onsServiceRegistered() {
-        assumeTrue("ONS Mainline requires Cinnamon Bun 1 or higher",
-                Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.CINNAMON_BUN_1);
+        assumeTrue("ONS Mainline requires Cinnamon Bun 2 or higher",
+                Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.CINNAMON_BUN_2);
         Object onsService = mContext.getSystemService(TELEPHONY_ONS_SERVICE);
         assertNotNull("OpportunisticNetworkManager should be registered", onsService);
         assertTrue("onsService should be an instance of OpportunisticNetworkManager",
@@ -135,9 +140,9 @@ public class TelephonyServicesInitializerCtsTest {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_USE_ONS_MAINLINE)
     public void testInitializeWithContext_onOlderSdk_doesNotInitializeOns() {
-        assumeTrue("Only runs on versions prior to Cinnamon Bun 1",
+        assumeTrue("Only runs on versions prior to Cinnamon Bun 2",
                 Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN
-                || Build.VERSION.SDK_INT_FULL < Build.VERSION_CODES_FULL.CINNAMON_BUN_1);
+                || Build.VERSION.SDK_INT_FULL < Build.VERSION_CODES_FULL.CINNAMON_BUN_2);
         try {
             TelephonyServicesInitializer.initialize(mContext);
 
@@ -158,9 +163,9 @@ public class TelephonyServicesInitializerCtsTest {
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_USE_ONS_MAINLINE)
     public void testServiceWrappers_onsServiceNotRegisteredOnOlderSdk() {
-        assumeTrue("Only runs on versions prior to Cinnamon Bun 1",
+        assumeTrue("Only runs on versions prior to Cinnamon Bun 2",
                 Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN
-                || Build.VERSION.SDK_INT_FULL < Build.VERSION_CODES_FULL.CINNAMON_BUN_1);
+                || Build.VERSION.SDK_INT_FULL < Build.VERSION_CODES_FULL.CINNAMON_BUN_2);
         Object onsService = mContext.getSystemService(TELEPHONY_ONS_SERVICE);
         assertNull("OpportunisticNetworkManager should NOT be registered on older SDKs",
                 onsService);
